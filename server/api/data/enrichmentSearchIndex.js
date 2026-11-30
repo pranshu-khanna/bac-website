@@ -1,6 +1,7 @@
-const home = require("./enrichmentData");
-const { pages } = require("./enrichmentPages");
-const { listProgramPageMeta } = require("./enrichmentProgramPages");
+const {
+  getEnrichmentHome,
+  listPageMeta,
+} = require("../services/enrichmentStore");
 
 function pushText(parts, value) {
   if (!value) return;
@@ -26,7 +27,8 @@ function makeEntry({ id, title, blurb, href, type, keywords = [] }) {
   return { id, title, blurb, href, type, haystack };
 }
 
-function buildIndex() {
+async function buildIndex() {
+  const home = await getEnrichmentHome();
   const entries = [];
 
   entries.push(
@@ -79,9 +81,6 @@ function buildIndex() {
     if (section.schools?.campuses) {
       section.schools.campuses.forEach((s) => pushText(keywords, [s.name, s.city, s.school]));
     }
-    if (section.sampleSchools) {
-      section.sampleSchools.forEach((s) => pushText(keywords, [s.name, s.city]));
-    }
     if (home.featured) {
       home.featured.forEach((item) => {
         if (item.section === (meta.id || meta.key)) {
@@ -128,43 +127,14 @@ function buildIndex() {
     });
   }
 
-  Object.values(pages).forEach((page) => {
-    const keywords = [];
-    pushText(keywords, page.kicker);
-    pushText(keywords, page.intro);
-    pushText(keywords, page.notice);
-    pushText(keywords, page.points);
-    pushText(keywords, page.paragraphs);
-    if (page.highlight) pushText(keywords, Object.values(page.highlight));
-    if (page.faqs) page.faqs.forEach((f) => pushText(keywords, [f.q, f.a]));
-    if (page.levels) page.levels.forEach((l) => pushText(keywords, [l.name, l.detail]));
-    if (page.schools) page.schools.forEach((s) => pushText(keywords, [s.name, s.city]));
-    if (page.people) page.people.forEach((p) => pushText(keywords, p.name));
-    if (page.quotes) page.quotes.forEach((q) => pushText(keywords, [q.text, q.by]));
-    if (page.table?.rows) pushText(keywords, page.table.rows.flat());
-    if (page.sessions) page.sessions.forEach((s) => pushText(keywords, s.label));
-    if (page.links) page.links.forEach((l) => pushText(keywords, l.label));
-
+  (await listPageMeta()).forEach((meta) => {
     entries.push(
       makeEntry({
-        id: `page-${page.slug}`,
-        title: page.title,
-        blurb: page.intro || page.kicker || "",
-        href: `/enrichment/${page.slug}`,
-        type: "page",
-        keywords,
-      }),
-    );
-  });
-
-  listProgramPageMeta().forEach((meta) => {
-    entries.push(
-      makeEntry({
-        id: `program-${meta.slug}`,
+        id: `page-${meta.slug}`,
         title: meta.title,
         blurb: meta.blurb || "",
         href: meta.href,
-        type: "program",
+        type: meta.slug.includes("/") ? "program" : "page",
         keywords: [meta.slug, meta.blurb],
       }),
     );
@@ -173,7 +143,12 @@ function buildIndex() {
   return entries;
 }
 
-const INDEX = buildIndex();
+let cachedIndex = null;
+
+async function getIndex() {
+  if (!cachedIndex) cachedIndex = await buildIndex();
+  return cachedIndex;
+}
 
 function scoreEntry(entry, tokens) {
   let score = 0;
@@ -196,7 +171,7 @@ function scoreEntry(entry, tokens) {
   return score;
 }
 
-function searchEnrichment(query, limit = 12) {
+async function searchEnrichment(query, limit = 12) {
   const raw = String(query || "").trim().toLowerCase();
   if (raw.length < 2) return [];
 
@@ -207,7 +182,8 @@ function searchEnrichment(query, limit = 12) {
 
   if (!tokens.length) return [];
 
-  return INDEX.map((entry) => ({ entry, score: scoreEntry(entry, tokens) }))
+  return (await getIndex())
+    .map((entry) => ({ entry, score: scoreEntry(entry, tokens) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title))
     .slice(0, limit)
@@ -223,5 +199,9 @@ function searchEnrichment(query, limit = 12) {
 
 module.exports = {
   searchEnrichment,
-  getSearchIndex: () => INDEX,
+  getSearchIndex: async () => await getIndex(),
+  rebuildSearchIndex: async () => {
+    cachedIndex = null;
+    return await getIndex();
+  },
 };

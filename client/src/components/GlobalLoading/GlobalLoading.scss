@@ -1,0 +1,75 @@
+/* App-wide loading indicator (see GlobalLoading.jsx). Rendered in <body>, so colors are literal. */
+@keyframes bac-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bac-loading-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bac-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 36, 63, 0.16);
+  /* Reads must not trap the user; saves (is-blocking) dim the page and swallow clicks. */
+  pointer-events: none;
+  animation: bac-loading-in 0.2s ease both;
+
+  &.is-blocking {
+    background: rgba(14, 36, 63, 0.5);
+    pointer-events: auto;
+  }
+}
+
+.bac-loading-card {
+  min-width: 240px;
+  max-width: 320px;
+  padding: 1.5rem 1.8rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #142033;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(8, 20, 38, 0.35);
+}
+
+.bac-loading-spinner {
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 0.9rem;
+  border: 5px solid #2bb673;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: bac-loading-spin 0.75s linear infinite;
+}
+
+.bac-loading-label {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.bac-loading-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+  color: #6b7a90;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bac-loading-spinner {
+    animation-duration: 2.4s;
+  }
+}

@@ -1,12 +1,14 @@
-const siteData = require("../data/siteData");
+const { getUpcomingEvents, CALENDAR_URL } = require("../services/calendarFeed");
 
-exports.getEvents = (_req, res) => {
-  const embedUrl = `${siteData.chessRosterBase}/organizers/${siteData.chessRosterOrganizerId}`;
-
+exports.getEvents = async (_req, res) => {
+  const feed = await getUpcomingEvents();
   res.json({
     title: "Upcoming events",
-    embedUrl,
+    items: feed.items,
+    updatedAt: feed.updatedAt,
+    error: feed.error,
+    calendarUrl: CALENDAR_URL,
     notice:
-      "Tournament listings are powered by ChessRoster. Registration links open on the external site.",
+      "Listings come from the BayAreaChess events calendar. Registration links open on ChessRoster.",
   });
 };

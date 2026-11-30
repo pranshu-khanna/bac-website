@@ -1,10 +1,14 @@
-exports.getTournaments = (_req, res) => {
-  const embedUrl = "https://bayareachess.chessroster.com/tournaments";
+const { getUpcomingEvents, CALENDAR_URL } = require("../services/calendarFeed");
 
+exports.getTournaments = async (_req, res) => {
+  const feed = await getUpcomingEvents();
   res.json({
     title: "Upcoming tournaments",
-    embedUrl,
-    openUrl: embedUrl,
+    items: feed.items,
+    updatedAt: feed.updatedAt,
+    error: feed.error,
+    calendarUrl: CALENDAR_URL,
+    openUrl: "https://bayareachess.chessroster.com/tournaments",
     openLabel: "Click here to open directly in ChessRoster",
   });
 };

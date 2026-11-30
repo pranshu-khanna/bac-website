@@ -1,0 +1,175 @@
+.enr-rte {
+  border: 1px solid rgba(39, 115, 174, 0.22);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.enr-rte--loading {
+  padding: 1rem;
+  color: #666;
+}
+
+.enr-rte .tiptap,
+.enr-rte .ProseMirror {
+  outline: none;
+}
+
+.enr-rte .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #8a8f98;
+  pointer-events: none;
+}
+
+.enr-rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid rgba(39, 115, 174, 0.16);
+  background: #f7f8fa;
+}
+
+.enr-rte-btn {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #333;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.enr-rte-btn:hover,
+.enr-rte-btn.is-active {
+  background: #fff;
+  border-color: rgba(39, 115, 174, 0.28);
+}
+
+.enr-rte-btn--source {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.enr-rte-sep {
+  width: 1px;
+  height: 1.35rem;
+  margin: 0 0.2rem;
+  background: rgba(39, 115, 174, 0.2);
+}
+
+.enr-rte-select-wrap {
+  display: inline-flex;
+}
+
+.enr-rte-select {
+  height: 2rem;
+  padding: 0 0.45rem;
+  border: 1px solid rgba(39, 115, 174, 0.22);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+.enr-rte-editor,
+.enr-rte .tiptap {
+  min-height: 18rem;
+  max-height: 36rem;
+  overflow: auto;
+  padding: 0.9rem 1rem;
+  line-height: 1.55;
+  color: #222;
+}
+
+.enr-rte-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.enr-rte-editor h2,
+.enr-rte-editor h3,
+.enr-rte-editor h4 {
+  margin: 0.75rem 0 0.4rem;
+  color: #1f5f8b;
+}
+
+.enr-rte-editor p {
+  margin: 0 0 0.75rem;
+}
+
+.enr-rte-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.enr-rte-editor a {
+  color: #1a73e8;
+}
+
+.enr-rte-editor blockquote {
+  margin: 0.75rem 0;
+  padding: 0.35rem 0.85rem;
+  border-left: 3px solid rgba(39, 115, 174, 0.45);
+  color: #555;
+}
+
+.enr-rte-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+}
+
+.enr-rte-editor th,
+.enr-rte-editor td {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.enr-rte-source {
+  display: block;
+  width: 100%;
+  min-height: 18rem;
+  padding: 0.9rem 1rem;
+  border: 0;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.enr-rte-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid rgba(39, 115, 174, 0.16);
+  background: #f7f8fa;
+  color: #666;
+  font-size: 0.8rem;
+}
+
+.enr-rte-footer strong {
+  color: #333;
+}
+
+/*
+ * The admin console is always light, even when the public site is in dark mode
+ * ([data-theme="dark"] on <html>), so the editor must not switch to light-on-light text.
+ */
+.enr-rte-select,
+.enr-rte-source {
+  color: #222;
+}
+
+.enr-rte-source {
+  background: #fff;
+}

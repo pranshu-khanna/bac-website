@@ -12,6 +12,7 @@ const TOURNAMENT_LINKS = [
 ];
 
 const ENRICHMENT_LINKS = [
+  { id: "upcoming", label: "Specials" },
   { id: "calendar", label: "Calendar" },
   { id: "classes", label: "Classes" },
   { id: "camps", label: "Camps" },

@@ -40,6 +40,7 @@ export const HOME_SECTIONS = [
 ];
 
 export const ENRICHMENT_SECTIONS = [
+  "upcoming",
   "calendar",
   "classes",
   "camps",

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { beginRequest, endRequest } from "./utils/loadingTracker";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
@@ -10,12 +11,23 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Drives the app-wide loading indicator. Pass `{ silent: true }` to skip it for a request
+  // (type-ahead search, fire-and-forget logging).
+  if (!config.silent) {
+    config.loadingId = beginRequest(config.method);
+  }
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response,
-  (error) => Promise.reject(error),
+  (response) => {
+    endRequest(response.config?.loadingId);
+    return response;
+  },
+  (error) => {
+    endRequest(error.config?.loadingId);
+    return Promise.reject(error);
+  },
 );
 
 export default api;

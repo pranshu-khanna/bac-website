@@ -1,0 +1,379 @@
+/* Month-grid calendar shared by the Enrichment page (EnrichmentCalendar) and the home-page
+   Tournaments section (FeedCalendar). Moved out of Enrichment.scss so both can load it. */
+
+/* Enrichment calendar */
+.enr-cal-title {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.enr-cal-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.enr-cal-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.enr-cal-filter select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(39, 115, 174, 0.22);
+  border-radius: 8px;
+  background: var(--cream);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.enr-cal-filter select option {
+  background: var(--cream);
+  color: var(--text);
+}
+
+.enr-cal-count {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--warm-gray);
+}
+
+.enr-cal-legend {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.enr-cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--warm-gray);
+}
+
+.enr-cal-legend-item .enr-cal-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex-shrink: 0;
+}
+
+.enr-cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.enr-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.enr-cal-dow {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warm-gray);
+  padding: 0.25rem 0;
+}
+
+.enr-cal-cell {
+  min-height: 4.5rem;
+  padding: 0.4rem;
+  border: 1px solid rgba(39, 115, 174, 0.12);
+  border-radius: 10px;
+  background: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: inherit;
+  font: inherit;
+}
+
+.enr-cal-cell--empty {
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+  min-height: 0;
+}
+
+.enr-cal-cell.has-events {
+  border-color: rgba(39, 115, 174, 0.28);
+}
+
+.enr-cal-cell.is-selected {
+  border-color: var(--ink);
+  background: var(--ink-pale);
+}
+
+.enr-cal-daynum {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.enr-cal-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.enr-cal-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.enr-cal-dot--afterschool { background: #2773ae; }
+.enr-cal-dot--club { background: #ecc046; }
+.enr-cal-dot--camp { background: #dc7726; }
+.enr-cal-dot--team { background: #1d5a8a; }
+.enr-cal-dot--online { background: #5b8def; }
+.enr-cal-dot--rising-star { background: #b45309; }
+.enr-cal-dot--special { background: #7c3aed; }
+
+.enr-cal-more {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--warm-gray);
+}
+
+.enr-cal-detail {
+  border: 1px solid rgba(39, 115, 174, 0.14);
+  border-radius: 12px;
+  background: var(--cream);
+  padding: 1rem 1.1rem;
+  min-height: 16rem;
+}
+
+.enr-cal-detail-title {
+  margin: 0 0 0.85rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.enr-cal-detail-empty {
+  margin: 0;
+  color: var(--warm-gray);
+  font-size: 0.92rem;
+}
+
+.enr-cal-event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.enr-cal-event {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(39, 115, 174, 0.1);
+}
+
+.enr-cal-event:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.enr-cal-pager {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(39, 115, 174, 0.12);
+}
+
+.enr-cal-pager-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid rgba(39, 115, 174, 0.22);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enr-cal-pager-btn:hover:not(:disabled) {
+  background: var(--ink-pale);
+  border-color: var(--ink);
+}
+
+.enr-cal-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.enr-cal-pager-status {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--warm-gray);
+}
+
+.enr-cal-cat {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.enr-cal-event-title {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.35;
+}
+
+a.enr-cal-event-title:hover {
+  text-decoration: underline;
+}
+
+.enr-cal-event-meta,
+.enr-cal-event-detail {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--warm-gray);
+}
+
+@media (max-width: 900px) {
+  .enr-cal-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .enr-cal-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .enr-cal-cell {
+    min-height: 3.4rem;
+  }
+}
+
+[data-theme="dark"] .enr-cal-filter select,
+[data-theme="dark"] .enr-cal-filter select option,
+[data-theme="dark"] .enr-cal-cell,
+[data-theme="dark"] .enr-cal-detail {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+[data-theme="dark"] .enr-cal-filter {
+  color: #fff;
+}
+
+[data-theme="dark"] .enr-cal-daynum,
+[data-theme="dark"] .enr-cal-detail-title,
+[data-theme="dark"] .enr-cal-event-title,
+[data-theme="dark"] .enr-cal-cat {
+  color: #fff;
+}
+
+[data-theme="dark"] .enr-cal-cell.is-selected {
+  background: rgba(91, 163, 217, 0.18);
+  border-color: rgba(142, 197, 240, 0.55);
+}
+
+[data-theme="dark"] .enr-cal-pager-btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border-color: rgba(142, 197, 240, 0.35);
+}
+
+[data-theme="dark"] .enr-cal-pager-btn:hover:not(:disabled) {
+  background: rgba(91, 163, 217, 0.18);
+}
+
+/* Items from the Google Calendar feed (FeedCalendar). */
+.enr-cal-cell.is-today .enr-cal-daynum {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.enr-cal-register {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--link, #2f6fa8);
+  text-decoration: none;
+}
+
+.enr-cal-register:hover {
+  text-decoration: underline;
+}
+
+.enr-cal-footnote {
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  color: var(--warm-gray);
+}
+
+.enr-cal-footnote a {
+  color: var(--link, #2f6fa8);
+}
+
+/* On a cream page background the cream cells would disappear; use white there. */
+.enr-cal--on-cream .enr-cal-cell:not(.enr-cal-cell--empty),
+.enr-cal--on-cream .enr-cal-detail {
+  background: #fff;
+}
+
+.enr-cal--on-cream .enr-cal-cell.is-selected {
+  background: var(--ink-pale);
+}
+
+[data-theme="dark"] .enr-cal--on-cream .enr-cal-cell:not(.enr-cal-cell--empty),
+[data-theme="dark"] .enr-cal--on-cream .enr-cal-detail {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .enr-cal--on-cream .enr-cal-cell.is-selected {
+  background: rgba(91, 163, 217, 0.18);
+}
+
+[data-theme="dark"] .enr-cal-register,
+[data-theme="dark"] .enr-cal-footnote a {
+  color: #8ec5f0;
+}

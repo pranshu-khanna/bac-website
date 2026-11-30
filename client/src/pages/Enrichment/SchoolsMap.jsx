@@ -83,7 +83,18 @@ function ProgramCard({ program }) {
   );
 }
 
-export default function SchoolsMap({ schools }) {
+export default function SchoolsMap({
+  schools,
+  showDetail = true,
+  mapHint = "click a pin or school for schedule, fee, and registration",
+  onSelectCampus = null,
+  onEditCampus = null,
+  kindTabs = null,
+  selectedKind = null,
+  onKindChange = null,
+  searchPlaceholder = "Search by school or city",
+  countLabel = "campuses",
+}) {
   const campuses = useMemo(
     () => (schools?.campuses || []).filter((c) => c.lat && c.lng),
     [schools],
@@ -92,6 +103,7 @@ export default function SchoolsMap({ schools }) {
   const [query, setQuery] = useState("");
   const [listPage, setListPage] = useState(0);
   const detailRef = useRef(null);
+  const hasKindTabs = Array.isArray(kindTabs) && kindTabs.length > 0;
 
   const activeCampus = campuses.find((c) => c.id === activeId) || null;
 
@@ -112,6 +124,12 @@ export default function SchoolsMap({ schools }) {
     setListPage(0);
   }, [query]);
 
+  useEffect(() => {
+    setActiveId(null);
+    setQuery("");
+    setListPage(0);
+  }, [selectedKind]);
+
   const mapPoints = useMemo(
     () =>
       campuses.map((c) => ({
@@ -126,42 +144,69 @@ export default function SchoolsMap({ schools }) {
 
   const select = (id) => {
     setActiveId(id);
+    const campus = campuses.find((c) => c.id === id) || null;
+    onSelectCampus?.(campus);
+    if (!showDetail) return;
     window.setTimeout(() => {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }, 40);
   };
 
-  if (!campuses.length) return null;
+  if (!campuses.length && !hasKindTabs) return null;
 
   return (
     <div className="enr-schools-map">
       <div className="enr-schools-map-toolbar">
-        <label className="enr-schools-search">
-          <span className="enr-schools-search-label">Find a school</span>
+        <div className="enr-schools-search">
+          {hasKindTabs ? (
+            <div className="enr-schools-find-row">
+              <span className="enr-schools-search-label">Find a</span>
+              <div className="enr-adm-type-tabs enr-schools-kind-tabs" role="tablist" aria-label="Location type">
+                {kindTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedKind === tab.id}
+                    className={`enr-adm-type-tab${selectedKind === tab.id ? " is-active" : ""}`}
+                    onClick={() => onKindChange?.(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <span className="enr-schools-search-label">Find a school</span>
+          )}
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by school or city"
+            placeholder={searchPlaceholder}
             autoComplete="off"
           />
-        </label>
+        </div>
         <p className="enr-map-hint">
-          {campuses.length} campuses · click a pin or school for schedule, fee, and registration
+          {campuses.length} {countLabel} · {mapHint}
         </p>
       </div>
 
       <div className="enr-schools-layout">
-        <div className="enr-gmap-shell" role="region" aria-label="Bay Area school map">
-          <OsmPinsMap
-            points={mapPoints}
-            activeId={activeId}
-            onSelect={select}
-            center={schools.mapCenter || { lat: 37.45, lng: -122.05 }}
-            zoom={schools.mapZoom || 10}
-            fitAll
-            showLabels={false}
-          />
+        <div className="enr-gmap-shell" role="region" aria-label="Bay Area location map">
+          {campuses.length ? (
+            <OsmPinsMap
+              points={mapPoints}
+              activeId={activeId}
+              onSelect={select}
+              center={schools.mapCenter || { lat: 37.45, lng: -122.05 }}
+              zoom={schools.mapZoom || 10}
+              fitAll
+              showLabels={false}
+            />
+          ) : (
+            <p className="enr-school-empty enr-school-empty--map">No locations of this type have map coordinates yet.</p>
+          )}
         </div>
 
         <div className="enr-school-side">
@@ -171,19 +216,33 @@ export default function SchoolsMap({ schools }) {
               const sessions = campus.programs?.length || 0;
               return (
                 <li key={campus.id}>
-                  <button
-                    type="button"
-                    className={`enr-school-list-item${active ? " is-active" : ""}`}
-                    onClick={() => select(campus.id)}
-                    aria-pressed={active}
-                  >
-                    <strong>{campus.name}</strong>
-                    <span>
-                      {[campus.city, sessions > 1 ? `${sessions} sessions` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </button>
+                  <div className={`enr-school-list-row${active ? " is-active" : ""}`}>
+                    <button
+                      type="button"
+                      className={`enr-school-list-item${active ? " is-active" : ""}`}
+                      onClick={() => select(campus.id)}
+                      aria-pressed={active}
+                    >
+                      <strong>{campus.name}</strong>
+                      <span>
+                        {[campus.city, sessions > 1 ? `${sessions} sessions` : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </button>
+                    {onEditCampus ? (
+                      <button
+                        type="button"
+                        className="enr-school-list-edit"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditCampus(campus);
+                        }}
+                      >
+                        Edit
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}
@@ -218,62 +277,72 @@ export default function SchoolsMap({ schools }) {
         </div>
       </div>
 
-      <div ref={detailRef} className={`enr-school-detail${activeCampus ? " is-open" : ""}`}>
-        {activeCampus ? (
-          <>
-            <div className="enr-school-detail-head">
-              <div>
-                <p className="enr-school-detail-kicker">{activeCampus.city || "Bay Area"}</p>
-                <h3>{activeCampus.name}</h3>
-                {activeCampus.address ? <p className="enr-school-detail-addr">{activeCampus.address}</p> : null}
-                {!activeCampus.address && activeCampus.school ? (
-                  <p className="enr-school-detail-addr">{activeCampus.school}</p>
-                ) : null}
-              </div>
-              <button type="button" className="enr-school-detail-close" onClick={() => setActiveId(null)}>
-                Close
-              </button>
-            </div>
-
-            <div className="enr-school-detail-grid">
-              <div className="enr-school-detail-map">
-                <OsmPinsMap
-                  key={activeCampus.id}
-                  points={[
-                    {
-                      id: activeCampus.id,
-                      lat: activeCampus.lat,
-                      lng: activeCampus.lng,
-                      name: activeCampus.name,
-                      title: activeCampus.name,
-                    },
-                  ]}
-                  activeId={activeCampus.id}
-                  center={{ lat: activeCampus.lat, lng: activeCampus.lng }}
-                  zoom={14}
-                  fitAll={false}
-                  className="enr-school-detail-osm"
-                />
-                <a
-                  className="enr-school-gmaps-link"
-                  href={googleMapsUrl(activeCampus)}
-                  target="_blank"
-                  rel="noreferrer"
+      {showDetail ? (
+        <div ref={detailRef} className={`enr-school-detail${activeCampus ? " is-open" : ""}`}>
+          {activeCampus ? (
+            <>
+              <div className="enr-school-detail-head">
+                <div>
+                  <p className="enr-school-detail-kicker">{activeCampus.city || "Bay Area"}</p>
+                  <h3>{activeCampus.name}</h3>
+                  {activeCampus.address ? (
+                    <p className="enr-school-detail-addr">{activeCampus.address}</p>
+                  ) : null}
+                  {!activeCampus.address && activeCampus.school ? (
+                    <p className="enr-school-detail-addr">{activeCampus.school}</p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="enr-school-detail-close"
+                  onClick={() => setActiveId(null)}
                 >
-                  Open in Google Map ↗
-                </a>
+                  Close
+                </button>
               </div>
-              <div className="enr-school-programs">
-                {activeCampus.programs.map((program) => (
-                  <ProgramCard key={program.id} program={program} />
-                ))}
+
+              <div className="enr-school-detail-grid">
+                <div className="enr-school-detail-map">
+                  <OsmPinsMap
+                    key={activeCampus.id}
+                    points={[
+                      {
+                        id: activeCampus.id,
+                        lat: activeCampus.lat,
+                        lng: activeCampus.lng,
+                        name: activeCampus.name,
+                        title: activeCampus.name,
+                      },
+                    ]}
+                    activeId={activeCampus.id}
+                    center={{ lat: activeCampus.lat, lng: activeCampus.lng }}
+                    zoom={14}
+                    fitAll={false}
+                    className="enr-school-detail-osm"
+                  />
+                  <a
+                    className="enr-school-gmaps-link"
+                    href={googleMapsUrl(activeCampus)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open in Google Map ↗
+                  </a>
+                </div>
+                <div className="enr-school-programs">
+                  {activeCampus.programs.map((program) => (
+                    <ProgramCard key={program.id} program={program} />
+                  ))}
+                </div>
               </div>
-            </div>
-          </>
-        ) : (
-          <p className="enr-school-detail-placeholder">Select a school on the map to see program details.</p>
-        )}
-      </div>
+            </>
+          ) : (
+            <p className="enr-school-detail-placeholder">
+              Select a school on the map to see program details.
+            </p>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -8,10 +8,15 @@
     "dev": "node --watch server.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/credential-providers": "^3.1179.0",
+    "@aws-sdk/rds-signer": "^3.1179.0",
     "better-sqlite3": "^13.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "nodemailer": "^10.0.14"
+    "node-ical": "^0.27.7",
+    "nodemailer": "^10.0.14",
+    "pg": "^8.23.1"
   }
 }

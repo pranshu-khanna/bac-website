@@ -123,14 +123,33 @@ Also add the same production URLs in Google Cloud Console:
 
 6) Run locally
 --------------
+Prefer installing from the repo root so both lockfiles are applied:
+
+  cd /path/to/bac-website
+  npm run install:all
+
+  # Or exact lockfile installs (recommended on clean / CI / EC2 machines):
+  cd server/api && npm ci
+  cd ../../client && npm ci
+
+Keep these in source control for every deploy:
+  - client/package.json + client/package-lock.json
+    (includes TipTap for Admin → Enrichment → Page → Body editor)
+  - server/api/package.json + server/api/package-lock.json
+
+See also:
+  - README.md (clean-machine setup + TipTap package list)
+  - client/README.md (TipTap install notes)
+  - README.md "Enrichment assets (S3)" (asset store shared by local and production)
+
 Terminal A — API (default port 5001):
   cd server/api
-  npm install
+  npm install   # or: npm ci
   npm run dev
 
 Terminal B — client (default port 3000, proxies /api → 5001):
   cd client
-  npm install
+  npm install   # or: npm ci
   npm run dev
 
 Open:

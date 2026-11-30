@@ -6,7 +6,16 @@ import "../FeedbackTab/FeedbackTab.scss";
 
 export default function Layout() {
   const { pathname } = useLocation();
-  const hideFooter = pathname === "/" || pathname === "/enrichment";
+  const isEnrichmentAdmin = pathname.startsWith("/admin/enrichment");
+  const hideFooter = pathname === "/" || pathname === "/enrichment" || isEnrichmentAdmin;
+
+  if (isEnrichmentAdmin) {
+    return (
+      <div className="site site--admin-enrichment">
+        <Outlet />
+      </div>
+    );
+  }
 
   return (
     <div className="site">

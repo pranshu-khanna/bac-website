@@ -46,11 +46,14 @@ function ExtLink({ href, children, className }) {
   );
 }
 
-function Cta({ href, label, compact }) {
+function Cta({ href, label, compact, block }) {
   if (!href) return null;
   const external = !isLocalHref(href);
   return (
-    <ExtLink href={href} className={`enr-cta${compact ? " enr-cta--compact" : ""}`}>
+    <ExtLink
+      href={href}
+      className={`enr-cta${compact ? " enr-cta--compact" : ""}${block ? " enr-cta--block" : ""}`}
+    >
       {label}
       {external ? " ↗" : ""}
     </ExtLink>
@@ -208,35 +211,138 @@ function CampsSection({ camps }) {
   );
 }
 
+// "Fri, Dec 18 · 10:00 AM–1:00 PM" -> one line per part, like the details panel on the live site.
+const splitParts = (text) =>
+  String(text || "")
+    .split(" · ")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+// "$50 Lecture + Simul (…)" -> big price + the rest as a note. Text without a leading price stays as-is.
+function splitCost(cost) {
+  const text = String(cost || "").trim();
+  const m = /^(\$\s?[\d,]+(?:\.\d+)?)\s*(.*)$/.exec(text);
+  return m ? { price: m[1], note: m[2] } : { price: "", note: text };
+}
+
 function FeaturedEvents({ items }) {
+  const trackRef = useRef(null);
+  const [edge, setEdge] = useState({ overflow: false, atStart: true, atEnd: true });
+
+  const measure = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setEdge({
+      overflow: el.scrollWidth - el.clientWidth > 4,
+      atStart: el.scrollLeft <= 4,
+      atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4,
+    });
+  };
+
+  useEffect(() => {
+    measure();
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items]);
+
   if (!items?.length) return null;
+
+  const page = (dir) => {
+    const el = trackRef.current;
+    const card = el?.querySelector(".enr-featured-card");
+    if (!el || !card) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    el.scrollBy({ left: dir * (card.offsetWidth + gap), behavior: "smooth" });
+  };
+
   return (
-    <section id="upcoming" className="landing-section home-panel home-panel--snap">
+    <section id="upcoming" className="landing-section home-panel home-panel--snap enr-featured-band">
       <div className="home-panel-scroll">
         <div className="constrain home-panel-inner">
-          <p className="landing-section-label">Coming up</p>
-          <h2 className="enr-featured-heading">Featured activities</h2>
-          <div className="enr-featured-grid">
-            {items.map((item) => (
-              <article key={item.title} className="enr-featured-card">
-                <p className="enr-featured-tag">{item.tag}</p>
-                <h3>{item.title}</h3>
-                {item.detail ? <p className="enr-featured-detail">{item.detail}</p> : null}
-                {item.when ? <p className="enr-featured-meta">{item.when}</p> : null}
-                {item.cost ? <p className="enr-featured-meta">{item.cost}</p> : null}
-                <div className="enr-featured-actions">
-                  <Cta href={item.ctaHref} label={item.ctaLabel} compact />
-                  {item.secondaryHref ? (
-                    <ExtLink href={item.secondaryHref}>{item.secondaryLabel}</ExtLink>
-                  ) : null}
-                  {item.section ? (
-                    <Link to={`/enrichment#${item.section}`} className="enr-featured-section">
-                      Details →
-                    </Link>
-                  ) : null}
-                </div>
-              </article>
-            ))}
+          <div className="enr-featured-head">
+            <div>
+              <h2 className="enr-featured-heading">Featured</h2>
+            </div>
+            {edge.overflow ? (
+              <div className="enr-featured-nav">
+                <button
+                  type="button"
+                  className="enr-featured-arrow"
+                  onClick={() => page(-1)}
+                  disabled={edge.atStart}
+                  aria-label="Previous featured"
+                >
+                  <span aria-hidden>‹</span>
+                </button>
+                <button
+                  type="button"
+                  className="enr-featured-arrow"
+                  onClick={() => page(1)}
+                  disabled={edge.atEnd}
+                  aria-label="Next featured"
+                >
+                  <span aria-hidden>›</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <div
+            className={`enr-featured-track${items.length > 1 ? " enr-featured-track--multi" : ""}`}
+            ref={trackRef}
+            onScroll={measure}
+          >
+            {items.map((item) => {
+              const whenLines = splitParts(item.when);
+              const whereLines = splitParts(item.where);
+              const { price, note } = splitCost(item.cost);
+              return (
+                <article key={item.id || item.title} className="enr-featured-card">
+                  <div className="enr-featured-inner">
+                    <div className="enr-featured-intro">
+                      {item.imageUrl ? (
+                        <div className="enr-featured-media">
+                          <img src={item.imageUrl} alt="" loading="lazy" />
+                        </div>
+                      ) : (
+                        <div className="enr-featured-media enr-featured-media--placeholder" aria-hidden="true">
+                          ♞
+                        </div>
+                      )}
+                      <p className="enr-featured-tag">{item.tag}</p>
+                      <h3>{item.title}</h3>
+                      {item.detail ? <p className="enr-featured-detail">{item.detail}</p> : null}
+                    </div>
+                    <div className="enr-featured-details">
+                      {whenLines.length ? (
+                        <p className="enr-featured-when">
+                          {whenLines.map((line) => (
+                            <span key={line}>{line}</span>
+                          ))}
+                        </p>
+                      ) : null}
+                      {whereLines.length ? (
+                        <p className="enr-featured-where">
+                          {whereLines.map((line) => (
+                            <span key={line}>{line}</span>
+                          ))}
+                        </p>
+                      ) : null}
+                      {item.duration ? <p className="enr-featured-duration">{item.duration}</p> : null}
+                      {price || note ? (
+                        <p className="enr-featured-cost">
+                          {price ? <span className="enr-featured-price">{price}</span> : null}
+                          {note ? <span className="enr-featured-price-note">{note}</span> : null}
+                        </p>
+                      ) : null}
+                      <Cta href={item.ctaHref} label={item.ctaLabel} block />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -384,18 +490,21 @@ export default function EnrichmentHome() {
         ctaLabel={clubs.ctaLabel}
         links={clubs.links}
       >
-        <div className="enr-highlight">
-          <p>
-            <strong>{clubs.specialEvent.title}</strong>
-          </p>
-          <p>{clubs.specialEvent.when}</p>
-          <p>{clubs.specialEvent.where}</p>
-          <p>{clubs.specialEvent.detail}</p>
-          <p>{clubs.specialEvent.cost}</p>
-          <ExtLink href={clubs.specialEvent.href}>
-            Details & registration{isLocalHref(clubs.specialEvent.href) ? "" : " ↗"}
-          </ExtLink>
-        </div>
+        {/* Optional: the API omits specialEvent when no club special event is active. */}
+        {clubs.specialEvent ? (
+          <div className="enr-highlight">
+            <p>
+              <strong>{clubs.specialEvent.title}</strong>
+            </p>
+            <p>{clubs.specialEvent.when}</p>
+            <p>{clubs.specialEvent.where}</p>
+            <p>{clubs.specialEvent.detail}</p>
+            <p>{clubs.specialEvent.cost}</p>
+            <ExtLink href={clubs.specialEvent.href}>
+              Details & registration{isLocalHref(clubs.specialEvent.href) ? "" : " ↗"}
+            </ExtLink>
+          </div>
+        ) : null}
         <div className="enr-table-wrap">
           <table className="enr-table">
             <thead>

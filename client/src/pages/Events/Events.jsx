@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../axios";
+import CalendarList from "../../components/CalendarList/CalendarList";
 import "./Events.scss";
 
 export default function Events() {
@@ -19,18 +20,11 @@ export default function Events() {
             {data.title}
           </h1>
           <p className="home-events-notice">{data.notice}</p>
-          <p className="home-events-sub">
-            <a href={data.embedUrl} target="_blank" rel="noreferrer">
-              Open full page view
-            </a>
-          </p>
-        </div>
-        <div className="chessroster-embed-wrap constrain">
-          <iframe
-            className="chessroster-embed"
-            src={data.embedUrl}
-            title="Bay Area Chess upcoming events"
-            loading="lazy"
+          <CalendarList
+            items={data.items}
+            error={data.error}
+            calendarUrl={data.calendarUrl}
+            emptyText="No upcoming events are scheduled yet. Check back soon."
           />
         </div>
       </section>

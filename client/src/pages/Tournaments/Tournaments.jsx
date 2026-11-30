@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../axios";
 import PageFrame from "../../components/PageFrame/PageFrame";
+import FeedCalendar from "../../components/MonthCalendar/FeedCalendar";
 import "./Tournaments.scss";
 
 export default function Tournaments({ embedded = false }) {
@@ -26,17 +27,15 @@ export default function Tournaments({ embedded = false }) {
             {data.title}
           </h1>
           <p className="home-events-sub">
-            <a href={data.openUrl || data.embedUrl} target="_blank" rel="noreferrer">
+            <a href={data.openUrl} target="_blank" rel="noreferrer">
               {data.openLabel || "Click here to open directly in ChessRoster"}
             </a>
           </p>
-        </div>
-        <div className="chessroster-embed-wrap constrain">
-          <iframe
-            className="chessroster-embed"
-            src={data.embedUrl}
-            title="Bay Area Chess upcoming tournaments on ChessRoster"
-            loading="lazy"
+          <FeedCalendar
+            items={data.items}
+            error={data.error}
+            calendarUrl={data.calendarUrl}
+            emptyText="No upcoming tournaments are scheduled yet. Check back soon."
           />
         </div>
       </section>

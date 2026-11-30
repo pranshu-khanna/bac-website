@@ -1,0 +1,120 @@
+.content-main.admin-page {
+  padding-top: clamp(2rem, 5vw, 3.5rem);
+  padding-bottom: clamp(2.5rem, 6vw, 4rem);
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(39, 115, 174, 0.1), transparent 70%),
+    var(--cream);
+}
+
+.admin-shell {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.admin-kicker {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bac-blue, #2773ae);
+}
+
+.admin-shell h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 4vw, 2.4rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.admin-intro {
+  margin: 0.65rem 0 0;
+  max-width: 36rem;
+  color: var(--warm-gray);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.admin-choices {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+@media (min-width: 640px) {
+  .admin-choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.admin-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 1.35rem 1.4rem;
+  border: 1px solid rgba(39, 115, 174, 0.2);
+  border-radius: 12px;
+  background: var(--cream);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+a.admin-choice:hover {
+  border-color: rgba(39, 115, 174, 0.55);
+  transform: translateY(-1px);
+}
+
+.admin-choice--disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.admin-choice-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.admin-choice-body {
+  margin: 0;
+  color: var(--warm-gray);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.admin-choice-meta {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bac-blue, #2773ae);
+}
+
+.admin-back {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--bac-blue, #2773ae);
+  text-decoration: none;
+}
+
+.admin-back:hover {
+  text-decoration: underline;
+}
+
+.admin-panel-note {
+  margin: 1.5rem 0 0;
+  padding: 1rem 1.15rem;
+  border-left: 3px solid rgba(39, 115, 174, 0.45);
+  background: rgba(39, 115, 174, 0.06);
+  color: var(--warm-gray);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}

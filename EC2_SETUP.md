@@ -1,5 +1,8 @@
 # BAC Website — New EC2 Setup Runbook
 
+> **Note:** this runbook predates the move to Aurora PostgreSQL, S3 and SES. Before going live, also follow
+> [`DEPLOYMENT_NOTES.md`](DEPLOYMENT_NOTES.md) (IAM role, database access, S3 bucket, contact-form email).
+
 Use this when launching a **new** Amazon Linux 2023 EC2 instance (or rebuilding one).
 Replace placeholders before running commands:
 

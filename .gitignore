@@ -139,3 +139,17 @@ server/api/data/*.sqlite
 server/api/data/*.sqlite-*
 *.sqlite
 *.sqlite-*
+
+# Private keys — never commit (EC2 SSH key etc.)
+*.pem
+*.key
+*.p12
+*.pfx
+# The RDS CA bundle is public and safe; keep it tracked
+!server/api/db/postgres/rds-global-bundle.pem
+
+# Local scratch: crawls, screenshots, deck drafts
+.tmp/
+
+# Local school asset store (dev stand-in for S3; not in the repo)
+s3_bucket/

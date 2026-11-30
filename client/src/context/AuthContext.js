@@ -17,16 +17,22 @@ function readStoredUser() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => readStoredUser());
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [ready, setReady] = useState(() => !localStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token) {
+      setReady(true);
+      return undefined;
+    }
     let cancelled = false;
+    setReady(false);
     api
       .get("/login/me")
       .then((res) => {
         if (cancelled) return;
         setUser(res.data.user);
         localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
+        setReady(true);
       })
       .catch(() => {
         if (cancelled) return;
@@ -34,6 +40,7 @@ export function AuthProvider({ children }) {
         setToken(null);
         localStorage.removeItem(USER_KEY);
         localStorage.removeItem(TOKEN_KEY);
+        setReady(true);
       });
     return () => {
       cancelled = true;
@@ -46,6 +53,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     if (nextToken) localStorage.setItem(TOKEN_KEY, nextToken);
     else localStorage.removeItem(TOKEN_KEY);
+    setReady(true);
   };
 
   const logout = async () => {
@@ -58,17 +66,19 @@ export function AuthProvider({ children }) {
     setToken(null);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(TOKEN_KEY);
+    setReady(true);
   };
 
   const value = useMemo(
     () => ({
       user,
       token,
+      ready,
       isAuthenticated: Boolean(user && token),
       login,
       logout,
     }),
-    [user, token],
+    [user, token, ready],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

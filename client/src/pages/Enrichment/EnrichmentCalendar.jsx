@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import api from "../../axios";
+import "../../components/MonthCalendar/MonthCalendar.scss";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -29,10 +29,6 @@ function daysInMonth(ym) {
   return cells;
 }
 
-function isLocalHref(href) {
-  return typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
-}
-
 function categorySlug(category) {
   return category.toLowerCase().replace(/\s+/g, "-");
 }
@@ -40,13 +36,6 @@ function categorySlug(category) {
 function EventLink({ event }) {
   if (!event.href) {
     return <span className="enr-cal-event-title">{event.title}</span>;
-  }
-  if (isLocalHref(event.href)) {
-    return (
-      <Link className="enr-cal-event-title" to={event.href}>
-        {event.title}
-      </Link>
-    );
   }
   return (
     <a className="enr-cal-event-title" href={event.href} target="_blank" rel="noreferrer">
@@ -84,7 +73,11 @@ export default function EnrichmentCalendar() {
     if (!payload?.events) return [];
     return payload.events.filter((event) => {
       if (month && !event.date.startsWith(month)) return false;
-      if (rating && event.rating !== rating) return false;
+      if (rating) {
+        const levels = event.skillLevels || [];
+        // No linked skills ⇒ open to all ratings; otherwise must include selection.
+        if (levels.length > 0 && !levels.includes(rating)) return false;
+      }
       if (timeOfDay && event.timeOfDay !== timeOfDay) return false;
       if (category && event.category !== category) return false;
       return true;
@@ -159,7 +152,7 @@ export default function EnrichmentCalendar() {
             <label className="enr-cal-filter">
               <span>Rating</span>
               <select value={rating} onChange={(e) => setRating(e.target.value)}>
-                <option value="">Any rating</option>
+                <option value="">Any Rating</option>
                 {(payload.filters.ratings || []).map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -270,7 +263,7 @@ export default function EnrichmentCalendar() {
                         </span>
                         <EventLink event={event} />
                         <p className="enr-cal-event-meta">
-                          {[event.timeLabel, event.location, event.rating].filter(Boolean).join(" · ")}
+                          {[event.timeLabel, event.location].filter(Boolean).join(" · ")}
                         </p>
                         {event.detail ? <p className="enr-cal-event-detail">{event.detail}</p> : null}
                       </li>

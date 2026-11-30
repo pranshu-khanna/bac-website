@@ -1,14 +1,3 @@
-const FIELD_COVERED_BY_HIGHLIGHT = new Set([
-  "Start Date",
-  "End Date",
-  "Start Time",
-  "End Time",
-  "Registration Fee",
-  "School / Venue",
-  "Room / Location",
-  "Event Type",
-]);
-
 const SKIP_PARAGRAPH_PREFIXES = [
   /^register here\b/i,
   /^more info:?$/i,
@@ -104,53 +93,76 @@ function cleanIntro(intro, { title, highlight = {} }) {
   return value;
 }
 
+function formatFactDate(iso) {
+  const match = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return "";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function buildFacts(page) {
+  // Camps and specials render only the HTML written in the admin Body box. Schedule, location
+  // and fee are not turned into a card above it.
+  if (page.offeringKind === "camp" || page.offeringKind === "special") return [];
+
   const facts = [];
   const highlight = page.highlight || {};
-  const fields = page.fields || [];
   const used = new Set();
+  const isAfterschool = page.offeringKind === "afterschool";
 
-  const push = (label, value, href) => {
+  const push = (label, value, extra = {}) => {
     const text = String(value || "").trim();
     if (!text) return;
     const key = normalizeText(`${label}:${text}`);
     if (used.has(key)) return;
     used.add(key);
-    facts.push({ label, value: text, href: href || null });
+    facts.push({
+      label,
+      value: text,
+      href: extra.href || null,
+      mapHref: extra.mapHref || null,
+      links: extra.links || null,
+      wide: !!extra.wide,
+    });
   };
 
   if (highlight.when) push("Schedule", highlight.when);
-  if (highlight.where) push("Location", highlight.where);
-  if (highlight.cost) push("Fee", highlight.cost);
-  if (highlight.detail) push("Notes", highlight.detail);
-
-  const keepDespiteHighlight = new Set(["Flyer", "Dates without Classes", "Grades", "Lead Coach", "Second Coach"]);
-
-  for (const field of fields) {
-    if (!field?.label || !field?.value) continue;
-    if (field.label === "Event Type" && page.kicker) continue;
-    if (field.label === "School / Venue" && softEqual(field.value, highlight.where)) continue;
-    if (field.label === "Room / Location" && softEqual(field.value, highlight.where)) continue;
-    if (field.label === "Registration Fee" && softEqual(field.value, highlight.cost)) continue;
-    if (
-      highlight.when &&
-      (field.label === "Start Date" ||
-        field.label === "End Date" ||
-        field.label === "Start Time" ||
-        field.label === "End Time" ||
-        field.label === "Day(s) of Week")
-    ) {
-      continue;
-    }
-    if (
-      FIELD_COVERED_BY_HIGHLIGHT.has(field.label) &&
-      (highlight.when || highlight.where || highlight.cost) &&
-      !keepDespiteHighlight.has(field.label)
-    ) {
-      continue;
-    }
-    push(field.label, field.value, field.href);
+  const location =
+    highlight.where ||
+    [page.locationName, page.locationCity].filter(Boolean).join(", ");
+  if (location) {
+    push("Location", location, isAfterschool ? { mapHref: page.locationMapUrl } : {});
   }
+  if (highlight.cost) push("Fee", highlight.cost);
+
+  if (isAfterschool) {
+    const coaches = (Array.isArray(page.coaches) ? page.coaches : [])
+      .map((c) => (typeof c === "string" ? { name: c, href: null } : c))
+      .filter((c) => c?.name);
+    if (coaches.length) {
+      push(coaches.length === 1 ? "Coach" : "Coaches", coaches.map((c) => c.name).join(", "), {
+        wide: true,
+        links: coaches,
+      });
+    }
+    push("Start date", formatFactDate(page.startDate));
+    push("Start time", page.startTime);
+    push("End date", formatFactDate(page.endDate));
+    push("End time", page.endTime);
+    const offDates = (Array.isArray(page.noClassDates) ? page.noClassDates : [])
+      .map(formatFactDate)
+      .filter(Boolean);
+    if (offDates.length) push("No classes", offDates.join(", "), { wide: true });
+  }
+
+  if (highlight.detail) push("Notes", highlight.detail);
 
   return facts;
 }
@@ -312,6 +324,21 @@ export function formatProgramPage(page) {
   const title = cleanTitle(page.title, highlight);
   const intro = cleanIntro(page.intro, { title, highlight });
   const facts = buildFacts(page);
+
+  const bodyHtml = String(page.bodyHtml || "").trim();
+  if (bodyHtml) {
+    return {
+      ...page,
+      title,
+      intro,
+      facts,
+      bodyHtml,
+      notices: page.notice ? [page.notice] : [],
+      overview: [],
+      sections: [],
+    };
+  }
+
   const body = organizeParagraphs(page.paragraphs || [], {
     title,
     intro,

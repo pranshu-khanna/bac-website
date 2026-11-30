@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios";
 import { useAuth } from "../../context/AuthContext";
+import { safeNextPath } from "../Admin/adminAccess";
 import "./Login.scss";
+
+const LOGIN_NEXT_KEY = "bac-login-next";
 
 function GoogleIcon() {
   return (
@@ -36,8 +39,14 @@ const TITLES = {
 };
 
 export default function Login() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialMode = searchParams.get("mode") === "reset" ? "reset" : "signin";
+  const initialMode =
+    searchParams.get("mode") === "reset"
+      ? "reset"
+      : searchParams.get("mode") === "signup"
+        ? "signup"
+        : "signin";
   const [mode, setMode] = useState(initialMode);
   const [meta, setMeta] = useState(null);
   const [name, setName] = useState("");
@@ -48,6 +57,20 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const { login, user, logout } = useAuth();
+
+  const goAfterLogin = () => {
+    const fromQuery = searchParams.get("next");
+    const fromStore = sessionStorage.getItem(LOGIN_NEXT_KEY);
+    sessionStorage.removeItem(LOGIN_NEXT_KEY);
+    if (fromQuery || fromStore) {
+      navigate(safeNextPath(fromQuery || fromStore, "/admin"), { replace: true });
+    }
+  };
+
+  useEffect(() => {
+    const next = searchParams.get("next");
+    if (next) sessionStorage.setItem(LOGIN_NEXT_KEY, safeNextPath(next, "/admin"));
+  }, [searchParams]);
 
   const resetToken = useMemo(() => {
     if (searchParams.get("mode") === "reset") return searchParams.get("token") || "";
@@ -94,6 +117,11 @@ export default function Login() {
         nextParams.delete("auth");
         nextParams.delete("error");
         setSearchParams(nextParams, { replace: true });
+        const fromStore = sessionStorage.getItem(LOGIN_NEXT_KEY);
+        sessionStorage.removeItem(LOGIN_NEXT_KEY);
+        if (fromStore) {
+          navigate(safeNextPath(fromStore, "/admin"), { replace: true });
+        }
       } catch {
         if (cancelled) return;
         localStorage.removeItem("bac-token");
@@ -145,6 +173,7 @@ export default function Login() {
       const { data } = await api.post("/login", { email, password });
       login(data.user, data.token);
       setMessage(data.message);
+      goAfterLogin();
     } catch (err) {
       setError(err.response?.data?.error || "Login failed.");
     } finally {
@@ -263,6 +292,7 @@ export default function Login() {
               <p>
                 Signed in as <strong>{user.name || user.email}</strong>
               </p>
+              {user.email ? <p className="login-signed-in-email">{user.email}</p> : null}
               <button type="button" className="btn secondary login-submit" onClick={logout}>
                 Sign out
               </button>

@@ -59,7 +59,7 @@ export default function NavSearch({ onOpenChange }) {
     setLoading(true);
     const timer = window.setTimeout(() => {
       api
-        .get("/enrichment/search", { params: { q } })
+        .get("/enrichment/search", { params: { q }, silent: true })
         .then((res) => {
           if (cancelled) return;
           setResults(res.data.results || []);
