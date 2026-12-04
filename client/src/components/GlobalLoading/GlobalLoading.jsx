@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { getLoadingSnapshot, subscribeLoading } from "../../utils/loadingTracker";
+import { useLocation } from "react-router-dom";
+import { getLoadingSnapshot, isAdminPortalPath, subscribeLoading } from "../../utils/loadingTracker";
 import "./GlobalLoading.scss";
 
 // Fast responses never flash the indicator; once shown it stays up long enough to read.
@@ -8,14 +9,17 @@ const SHOW_DELAY_MS = 300;
 const MIN_VISIBLE_MS = 500;
 
 /**
- * App-wide "working…" indicator (rotating icon + text). Shows while any API request is in flight:
+ * Admin-portal "working…" indicator (rotating icon + text). Shown only on /admin and paths under it,
+ * while an API request is in flight:
  * - reads (page data coming from the database): "Loading…", does not block the page
  * - saves (POST/PUT/PATCH/DELETE) or a screen-specific hold: dims and blocks the page so the user
  *   stays put until the write finishes
  */
 export default function GlobalLoading() {
+  const { pathname } = useLocation();
   const snap = useSyncExternalStore(subscribeLoading, getLoadingSnapshot, getLoadingSnapshot);
-  const active = snap.total > 0;
+  const onAdmin = isAdminPortalPath(pathname);
+  const active = onAdmin && snap.total > 0;
   const [visible, setVisible] = useState(false);
   const shownAt = useRef(0);
   const last = useRef({ blocking: false, label: "Loading…" });
@@ -43,7 +47,7 @@ export default function GlobalLoading() {
     return undefined;
   }, [active, visible]);
 
-  if (!visible) return null;
+  if (!onAdmin || !visible) return null;
 
   const { blocking, label } = last.current;
   return createPortal(

@@ -34,6 +34,7 @@ function GoogleIcon() {
 const TITLES = {
   signin: "Sign in",
   signup: "Create account",
+  verify: "Verify your email",
   forgot: "Forgot password",
   reset: "Reset password",
 };
@@ -53,6 +54,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [code, setCode] = useState("");
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -175,7 +177,14 @@ export default function Login() {
       setMessage(data.message);
       goAfterLogin();
     } catch (err) {
-      setError(err.response?.data?.error || "Login failed.");
+      const data = err.response?.data;
+      if (data?.code === "email_unverified") {
+        setMode("verify");
+        setCode("");
+        setError(data.error);
+        return;
+      }
+      setError(data?.error || "Login failed.");
     } finally {
       setBusy(false);
     }
@@ -193,13 +202,50 @@ export default function Login() {
     }
     try {
       const { data } = await api.post("/login/signup", { name, email, password });
-      login(data.user, data.token);
       setPassword("");
       setConfirmPassword("");
-      setMode("signin");
-      setMessage(data.message);
+      setCode("");
+      setMode("verify");
+      setMessage(data.devCode ? `${data.message} Code for local testing: ${data.devCode}` : data.message);
     } catch (err) {
       setError(err.response?.data?.error || "Could not create account.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const showCodeResult = (data) => {
+    setMessage(data.devCode ? `${data.message} Code for local testing: ${data.devCode}` : data.message);
+  };
+
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data } = await api.post("/login/verify-email", { email, code });
+      login(data.user, data.token);
+      setCode("");
+      setMessage(data.message);
+      setMode("signin");
+      goAfterLogin();
+    } catch (err) {
+      setError(err.response?.data?.error || "Could not verify that code.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendCode = async () => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data } = await api.post("/login/send-verification", { email });
+      showCodeResult(data);
+    } catch (err) {
+      setError(err.response?.data?.error || "Could not send a code.");
     } finally {
       setBusy(false);
     }
@@ -278,6 +324,11 @@ export default function Login() {
             ) : null}
             {mode === "signup" ? (
               <p className="login-card-intro">Create a local account to use this site.</p>
+            ) : null}
+            {mode === "verify" ? (
+              <p className="login-card-intro">
+                Enter the 14-digit code sent to <strong>{email}</strong>. It expires in 3 minutes.
+              </p>
             ) : null}
             {mode === "forgot" ? (
               <p className="login-card-intro">Enter your email and we’ll send a reset link.</p>
@@ -424,6 +475,34 @@ export default function Login() {
               </div>
               <button type="submit" className="btn primary login-submit" disabled={busy}>
                 Create account
+              </button>
+            </form>
+          ) : null}
+
+          {mode === "verify" ? (
+            <form className="login-form" onSubmit={handleVerify}>
+              <div className="contact-control">
+                <label className="contact-label" htmlFor="verify-code">
+                  Verification code
+                </label>
+                <input
+                  id="verify-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  className="contact-input"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 14))}
+                  pattern="\d{14}"
+                  maxLength={14}
+                  required
+                />
+              </div>
+              <button type="submit" className="btn primary login-submit" disabled={busy || code.length !== 14}>
+                Verify email
+              </button>
+              <button type="button" className="btn secondary login-submit" onClick={handleSendCode} disabled={busy}>
+                Send new code
               </button>
             </form>
           ) : null}

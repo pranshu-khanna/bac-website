@@ -4,6 +4,8 @@ const { getDb } = require("../db/pg");
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SESSION_DAYS = 30;
 const RESET_HOURS = 2;
+const VERIFY_CODE_MS = 3 * 60 * 1000;
+const VERIFY_RESEND_MS = 15 * 1000;
 
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -95,7 +97,112 @@ async function authenticateUser(email, password) {
     err.status = 401;
     throw err;
   }
+  if (!user.email_verified) {
+    const err = new Error(
+      "Verify your email before signing in. Enter the code we sent, or click Send new code.",
+    );
+    err.status = 403;
+    err.code = "email_unverified";
+    throw err;
+  }
   return user;
+}
+
+function randomVerificationCode() {
+  return String(crypto.randomInt(0, 1e14)).padStart(14, "0");
+}
+
+function hashVerificationCode(code) {
+  return crypto.createHash("sha256").update(String(code)).digest("hex");
+}
+
+/** Create a 14-digit code that expires in 3 minutes. Returns the plaintext code once. */
+async function issueVerificationCode(email) {
+  const user = await findUserByEmail(email);
+  if (!user) {
+    const err = new Error("No account found for that email.");
+    err.status = 404;
+    throw err;
+  }
+  if (user.email_verified) {
+    const err = new Error("This email is already verified. You can sign in.");
+    err.status = 400;
+    throw err;
+  }
+
+  const latest = await getDb()
+    .prepare(
+      `SELECT created_at
+       FROM email_verifications
+       WHERE user_id = ? AND used_at IS NULL
+       ORDER BY created_at DESC
+       LIMIT 1`,
+    )
+    .get(user.id);
+  if (latest && Date.now() - new Date(latest.created_at).getTime() < VERIFY_RESEND_MS) {
+    const err = new Error("A code was just sent. Wait a few seconds, then request a new one.");
+    err.status = 429;
+    throw err;
+  }
+
+  const code = randomVerificationCode();
+  await getDb()
+    .prepare(
+      `UPDATE email_verifications
+       SET used_at = now()
+       WHERE user_id = ? AND used_at IS NULL`,
+    )
+    .run(user.id);
+  await getDb()
+    .prepare(
+      `INSERT INTO email_verifications (user_id, code_hash, expires_at)
+       VALUES (?, ?, ?)`,
+    )
+    .run(user.id, hashVerificationCode(code), new Date(Date.now() + VERIFY_CODE_MS).toISOString());
+
+  return { user, code };
+}
+
+async function verifyEmailCode(email, code) {
+  const user = await findUserByEmail(email);
+  const digits = String(code || "").replace(/\D/g, "");
+  if (!user || digits.length !== 14) {
+    const err = new Error("That code is incorrect or has expired.");
+    err.status = 400;
+    throw err;
+  }
+  if (user.email_verified) return user;
+
+  const row = await getDb()
+    .prepare(
+      `SELECT id, code_hash
+       FROM email_verifications
+       WHERE user_id = ?
+         AND used_at IS NULL
+         AND expires_at > now()
+       ORDER BY created_at DESC
+       LIMIT 1`,
+    )
+    .get(user.id);
+
+  const actual = Buffer.from(hashVerificationCode(digits), "hex");
+  const expected = row ? Buffer.from(row.code_hash, "hex") : null;
+  const matches =
+    expected && expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  if (!matches) {
+    const err = new Error("That code is incorrect or has expired.");
+    err.status = 400;
+    throw err;
+  }
+
+  await getDb().tx(async (t) => {
+    await t
+      .prepare(`UPDATE users SET email_verified = TRUE, updated_at = now() WHERE id = ?`)
+      .run(user.id);
+    await t.prepare(`UPDATE email_verifications SET used_at = now() WHERE id = ?`).run(row.id);
+  });
+
+  return await findUserById(user.id);
 }
 
 async function createSession(userId) {
@@ -125,7 +232,8 @@ async function getUserForSession(token) {
          AND sessions.expires_at > now()`,
     )
     .get(token);
-  return row || null;
+  if (!row || !row.email_verified) return null;
+  return row;
 }
 
 async function createPasswordReset(email) {
@@ -170,7 +278,7 @@ async function resetPasswordWithToken(token, password) {
     await t
       .prepare(
         `UPDATE users
-         SET password_hash = ?, updated_at = now()
+         SET password_hash = ?, email_verified = TRUE, updated_at = now()
          WHERE id = ?`,
       )
       .run(hashPassword(password), row.user_id);
@@ -201,7 +309,7 @@ async function upsertGoogleUser({ googleId, email, name }) {
     await getDb()
       .prepare(
         `UPDATE users
-         SET email = ?, name = COALESCE(?, name), updated_at = now()
+         SET email = ?, name = COALESCE(?, name), email_verified = TRUE, updated_at = now()
          WHERE id = ?`,
       )
       .run(normalized, String(name || "").trim() || null, byGoogle.id);
@@ -213,7 +321,7 @@ async function upsertGoogleUser({ googleId, email, name }) {
     await getDb()
       .prepare(
         `UPDATE users
-         SET google_id = ?, name = COALESCE(?, name), updated_at = now()
+         SET google_id = ?, name = COALESCE(?, name), email_verified = TRUE, updated_at = now()
          WHERE id = ?`,
       )
       .run(String(googleId), String(name || "").trim() || null, byEmail.id);
@@ -222,8 +330,8 @@ async function upsertGoogleUser({ googleId, email, name }) {
 
   const result = await getDb()
     .prepare(
-      `INSERT INTO users (email, password_hash, name, google_id)
-       VALUES (?, NULL, ?, ?)`,
+      `INSERT INTO users (email, password_hash, name, google_id, email_verified)
+       VALUES (?, NULL, ?, ?, TRUE)`,
     )
     .run(normalized, String(name || "").trim() || null, String(googleId));
 
@@ -261,6 +369,8 @@ module.exports = {
   publicUser,
   createUser,
   authenticateUser,
+  issueVerificationCode,
+  verifyEmailCode,
   createSession,
   destroySession,
   getUserForSession,

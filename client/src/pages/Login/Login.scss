@@ -159,6 +159,10 @@
   width: 100%;
 }
 
+.login-form .login-submit + .login-submit {
+  margin-top: 0.6rem;
+}
+
 .login-message {
   margin: 1rem 0 0;
   font-size: 0.9rem;

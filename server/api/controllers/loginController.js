@@ -8,10 +8,12 @@ const {
   createPasswordReset,
   resetPasswordWithToken,
   upsertGoogleUser,
+  issueVerificationCode,
+  verifyEmailCode,
   createOAuthState,
   consumeOAuthState,
 } = require("../services/authService");
-const { sendPasswordResetEmail } = require("../services/mailer");
+const { sendPasswordResetEmail, sendVerificationCodeEmail } = require("../services/mailer");
 const { publicUserWithAccess } = require("../services/coachAccess");
 
 function bearerToken(req) {
@@ -22,6 +24,20 @@ function bearerToken(req) {
 
 function clientUrl() {
   return (process.env.CLIENT_URL || "http://localhost:3000").replace(/\/$/, "");
+}
+
+async function deliverVerificationCode(email) {
+  const { user, code } = await issueVerificationCode(email);
+  try {
+    await sendVerificationCodeEmail({ to: user.email, code });
+    return { emailSent: true };
+  } catch (err) {
+    console.error("verification email failed:", err.message);
+    if (process.env.NODE_ENV === "production") {
+      return { emailSent: false };
+    }
+    return { emailSent: false, devCode: code };
+  }
 }
 
 function googleConfigured() {
@@ -75,7 +91,10 @@ exports.postLogin = async (req, res) => {
       user: await publicUserWithAccess(user),
     });
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message || "Login failed." });
+    res.status(err.status || 500).json({
+      error: err.message || "Login failed.",
+      code: err.code,
+    });
   }
 };
 
@@ -86,15 +105,58 @@ exports.postSignup = async (req, res) => {
       return res.status(400).json({ error: "Email and password are required." });
     }
     const user = await createUser({ email, password, name });
-    const token = await createSession(user.id);
+    const delivery = await deliverVerificationCode(user.email);
     res.status(201).json({
       ok: true,
-      message: "Account created.",
+      needsVerification: true,
+      email: user.email,
+      emailSent: delivery.emailSent,
+      devCode: delivery.devCode,
+      message: delivery.emailSent
+        ? "Account created. Enter the 14-digit code we sent to your email. It expires in 3 minutes."
+        : "Account created, but the verification email could not be sent. Use Send new code.",
+    });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || "Could not create account." });
+  }
+};
+
+exports.postSendVerification = async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    if (!email) {
+      return res.status(400).json({ error: "Email is required." });
+    }
+    const delivery = await deliverVerificationCode(email);
+    res.json({
+      ok: true,
+      emailSent: delivery.emailSent,
+      devCode: delivery.devCode,
+      message: delivery.emailSent
+        ? "A new code is on its way. It expires in 3 minutes."
+        : "The email could not be sent. Try Send new code again in a moment.",
+    });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || "Could not send a code." });
+  }
+};
+
+exports.postVerifyEmail = async (req, res) => {
+  try {
+    const { email, code } = req.body || {};
+    if (!email || !code) {
+      return res.status(400).json({ error: "Email and code are required." });
+    }
+    const user = await verifyEmailCode(email, code);
+    const token = await createSession(user.id);
+    res.json({
+      ok: true,
+      message: "Email verified. You are signed in.",
       token,
       user: await publicUserWithAccess(user),
     });
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message || "Could not create account." });
+    res.status(err.status || 500).json({ error: err.message || "Could not verify that code." });
   }
 };
 
@@ -234,6 +296,9 @@ exports.googleCallback = async (req, res) => {
     const profile = await profileRes.json();
     if (!profileRes.ok || !profile.sub || !profile.email) {
       return redirectWithError(res, "Could not read your Google account profile.");
+    }
+    if (profile.email_verified === false) {
+      return redirectWithError(res, "Your Google account email is not verified.");
     }
 
     const user = await upsertGoogleUser({

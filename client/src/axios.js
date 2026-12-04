@@ -1,5 +1,5 @@
 import axios from "axios";
-import { beginRequest, endRequest } from "./utils/loadingTracker";
+import { beginRequest, endRequest, isAdminPortalPath } from "./utils/loadingTracker";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
@@ -11,9 +11,9 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // Drives the app-wide loading indicator. Pass `{ silent: true }` to skip it for a request
+  // Drives the loading indicator on /admin only. Pass `{ silent: true }` to skip it
   // (type-ahead search, fire-and-forget logging).
-  if (!config.silent) {
+  if (!config.silent && isAdminPortalPath(window.location.pathname)) {
     config.loadingId = beginRequest(config.method);
   }
   return config;

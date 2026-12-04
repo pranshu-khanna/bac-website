@@ -1,4 +1,6 @@
 const nodemailer = require("nodemailer");
+const { SESv2Client, SendEmailCommand } = require("@aws-sdk/client-sesv2");
+const { fromNodeProviderChain } = require("@aws-sdk/credential-providers");
 
 function getTransport() {
   const host = process.env.SMTP_HOST;
@@ -61,4 +63,56 @@ async function sendPasswordResetEmail({ to, resetUrl }) {
   return { to };
 }
 
-module.exports = { sendContactMessage, sendPasswordResetEmail };
+function sesFromAddress() {
+  const raw = String(process.env.SES_FROM || process.env.SMTP_FROM || "").trim();
+  const wrapped = raw.match(/<([^>]+)>/);
+  return (wrapped ? wrapped[1] : raw).trim();
+}
+
+let sesClient;
+
+function getSesClient() {
+  if (!sesClient) {
+    sesClient = new SESv2Client({
+      region: process.env.AWS_REGION || "us-east-2",
+      credentials: fromNodeProviderChain(
+        process.env.AWS_PROFILE ? { profile: process.env.AWS_PROFILE } : {},
+      ),
+    });
+  }
+  return sesClient;
+}
+
+async function sendVerificationCodeEmail({ to, code }) {
+  const from = sesFromAddress();
+  if (!from) {
+    throw new Error("Email is not configured. Set SES_FROM to an address verified in Amazon SES.");
+  }
+
+  await getSesClient().send(
+    new SendEmailCommand({
+      FromEmailAddress: from,
+      Destination: { ToAddresses: [to] },
+      Content: {
+        Simple: {
+          Subject: { Data: "Your Bay Area Chess verification code" },
+          Body: {
+            Text: {
+              Data: [
+                "Enter this code to verify your Bay Area Chess account:",
+                "",
+                code,
+                "",
+                "The code expires in 3 minutes. If you did not create an account, you can ignore this email.",
+              ].join("\n"),
+            },
+          },
+        },
+      },
+    }),
+  );
+
+  return { to };
+}
+
+module.exports = { sendContactMessage, sendPasswordResetEmail, sendVerificationCodeEmail };

@@ -67,7 +67,7 @@ async function isAssignedProgram(offeringId, coachIds) {
  * `null` = no access.
  */
 async function resolveEnrichmentAccess(userRow) {
-  if (!userRow) return null;
+  if (!userRow || !userRow.email_verified) return null;
   if (isAdminYes(userRow.is_enrichment_admin)) return { isAdmin: true, coachIds: null, programCount: null };
   const coachIds = await findCoachIdsForEmail(userRow.email);
   const programCount = await countAssignedPrograms(coachIds);

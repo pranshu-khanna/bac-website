@@ -1,0 +1,37 @@
+name: Publish v3.1.0 release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/releases/v3.1.0/**"
+      - ".github/workflows/publish-v3.1.0-release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create GitHub Release (idempotent)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="v3.1.0 — Verified sign-ups and admin loading indicator"
+          ASSETS=$(compgen -G "docs/releases/v3.1.0/*.png" || true)
+          if gh release view v3.1.0 >/dev/null 2>&1; then
+            echo "Release v3.1.0 already exists — updating notes"
+            gh release edit v3.1.0 --title "$TITLE" --notes-file docs/releases/v3.1.0/NOTES.md
+            if [ -n "$ASSETS" ]; then gh release upload v3.1.0 $ASSETS --clobber; fi
+          else
+            if [ -n "$ASSETS" ]; then
+              gh release create v3.1.0 --title "$TITLE" --notes-file docs/releases/v3.1.0/NOTES.md --target "${GITHUB_SHA}" $ASSETS
+            else
+              gh release create v3.1.0 --title "$TITLE" --notes-file docs/releases/v3.1.0/NOTES.md --target "${GITHUB_SHA}"
+            fi
+          fi
+          gh release view v3.1.0 --json url -q .url
