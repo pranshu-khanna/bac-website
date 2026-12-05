@@ -1,6 +1,8 @@
 const { SESv2Client, SendEmailCommand } = require("@aws-sdk/client-sesv2");
 const { fromNodeProviderChain } = require("@aws-sdk/credential-providers");
 
+const EMAIL_RE = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+
 /** Strip display names / quotes → bare email (SES rejects spaces in To/From local parts). */
 function bareEmail(value) {
   let raw = String(value || "").trim();
@@ -11,7 +13,12 @@ function bareEmail(value) {
     raw = raw.slice(1, -1).trim();
   }
   const wrapped = raw.match(/<([^>]+)>/);
-  return (wrapped ? wrapped[1] : raw).trim();
+  if (wrapped) raw = wrapped[1].trim();
+  else {
+    const found = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    if (found) raw = found[0];
+  }
+  return EMAIL_RE.test(raw) ? raw : "";
 }
 
 function sesFromAddress() {
