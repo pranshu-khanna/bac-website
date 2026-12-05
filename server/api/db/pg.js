@@ -230,6 +230,21 @@ async function tx(fn) {
   }
 }
 
+/**
+ * Borrow one pool connection for the duration of `fn`. Use this when several
+ * queries must share session state (e.g. advisory locks).
+ * `fn(exec, client)` — `exec` has the same prepare/query API as getDb().
+ */
+async function withClient(fn) {
+  const client = await getPool().connect();
+  const exec = makeExecutor((sql, params) => client.query(sql, params));
+  try {
+    return await fn(exec, client);
+  } finally {
+    client.release();
+  }
+}
+
 async function close() {
   if (pool) {
     await pool.end();
@@ -243,11 +258,11 @@ async function ping() {
   return r;
 }
 
-const db = Object.assign(root, { tx, close, ping });
+const db = Object.assign(root, { tx, close, ping, withClient });
 
 /** Shared executor (the pool connects lazily on first query). Call sites: `await getDb().prepare(sql).get()`. */
 function getDb() {
   return db;
 }
 
-module.exports = { getDb, db, tx, close, ping, toPgSql, makeExecutor };
+module.exports = { getDb, db, tx, close, ping, withClient, toPgSql, makeExecutor };

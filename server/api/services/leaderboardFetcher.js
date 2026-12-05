@@ -1,16 +1,22 @@
 const fs = require("fs");
 const path = require("path");
 const siteData = require("../data/siteData");
+const { getDb, withClient } = require("../db/pg");
 
-const CACHE_PATH = path.join(__dirname, "../data/leaderboardCache.json");
-const NAME_CACHE_PATH = path.join(__dirname, "../data/leaderboardNameCache.json");
+const LEGACY_CACHE_PATH = path.join(__dirname, "../data/leaderboardCache.json");
+const LEGACY_NAME_CACHE_PATH = path.join(__dirname, "../data/leaderboardNameCache.json");
 const SHEET_ID = siteData.bacoinSheetId || "1c8yb-Jqe4QcgE537STJX90LAzStBIwtha7b31TfuTUs";
 const SHEET_GID = siteData.bacoinSheetGid || "0";
-const REFRESH_MS = siteData.leaderboardRefreshMs || 12 * 60 * 60 * 1000;
+/** How long a snapshot stays fresh before any instance may refresh it. */
+const STALE_AFTER_MS = siteData.leaderboardRefreshMs || 12 * 60 * 60 * 1000;
+/** How often each instance re-checks freshness (only one refreshes when stale). */
+const CHECK_MS = 5 * 60 * 1000;
 const DISPLAY_LIMIT = siteData.leaderboardListLimit || 25;
 const USCF_API = "https://ratings-api.uschess.org/api/v1/members";
 const REQUEST_DELAY_MS = 450;
 const SAVE_EVERY = 25;
+/** Session advisory-lock key shared by all API instances (leaderboard refresh). */
+const REFRESH_LOCK_KEY = 872314001;
 
 let memoryCache = null;
 let refreshTimer = null;
@@ -18,9 +24,21 @@ let refreshPromise = null;
 let lastParsedEntries = [];
 let lastFetchedAt = null;
 let nameResolvePromise = null;
+let seededFromDisk = false;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function emptyCache() {
+  return { entries: [], totalPlayers: 0, displayLimit: DISPLAY_LIMIT, fetchedAt: null };
+}
+
+function isStale(fetchedAt) {
+  if (!fetchedAt) return true;
+  const t = Date.parse(fetchedAt);
+  if (Number.isNaN(t)) return true;
+  return Date.now() - t >= STALE_AFTER_MS;
 }
 
 function parseCsv(text) {
@@ -107,18 +125,6 @@ function parseLeaderboardRows(rows) {
     .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
 }
 
-function loadNameCache() {
-  try {
-    return JSON.parse(fs.readFileSync(NAME_CACHE_PATH, "utf8"));
-  } catch {
-    return {};
-  }
-}
-
-function saveNameCache(cache) {
-  fs.writeFileSync(NAME_CACHE_PATH, JSON.stringify(cache, null, 2));
-}
-
 function cleanSheetName(name) {
   return name.replace(/\.+$/, "").trim();
 }
@@ -142,6 +148,122 @@ function applyCachedNames(entries, nameCache) {
   });
 }
 
+function rowToCache(row) {
+  if (!row) return null;
+  const entries = Array.isArray(row.entries)
+    ? row.entries
+    : typeof row.entries === "string"
+      ? JSON.parse(row.entries)
+      : [];
+  return {
+    entries,
+    totalPlayers: Number(row.total_players) || entries.length,
+    displayLimit: Number(row.display_limit) || DISPLAY_LIMIT,
+    fetchedAt: row.fetched_at || null,
+  };
+}
+
+async function loadSnapshotFromDb() {
+  const row = await getDb()
+    .prepare(
+      `SELECT entries, total_players, display_limit, fetched_at
+       FROM leaderboard_snapshot WHERE id = 1`,
+    )
+    .get();
+  return rowToCache(row);
+}
+
+async function writeSnapshot(entries, fetchedAt) {
+  const publicEntries = entries.map(toPublicEntry);
+  const cache = {
+    entries: publicEntries,
+    totalPlayers: publicEntries.length,
+    displayLimit: DISPLAY_LIMIT,
+    fetchedAt,
+  };
+  await getDb()
+    .prepare(
+      `INSERT INTO leaderboard_snapshot (id, entries, total_players, display_limit, fetched_at)
+       VALUES (1, ?::jsonb, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET
+         entries = EXCLUDED.entries,
+         total_players = EXCLUDED.total_players,
+         display_limit = EXCLUDED.display_limit,
+         fetched_at = EXCLUDED.fetched_at`,
+    )
+    .run(JSON.stringify(publicEntries), publicEntries.length, DISPLAY_LIMIT, fetchedAt);
+  memoryCache = cache;
+  return cache;
+}
+
+async function loadNameCacheFromDb() {
+  const rows = await getDb().prepare(`SELECT uscf_id, name FROM leaderboard_names`).all();
+  const cache = {};
+  for (const row of rows) cache[row.uscf_id] = row.name;
+  return cache;
+}
+
+async function upsertName(uscfId, name) {
+  await getDb()
+    .prepare(
+      `INSERT INTO leaderboard_names (uscf_id, name, updated_at)
+       VALUES (?, ?, NOW())
+       ON CONFLICT (uscf_id) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()`,
+    )
+    .run(String(uscfId), name);
+}
+
+/** One-time: copy local JSON caches into Aurora if the tables are still empty. */
+async function seedFromLegacyDiskIfNeeded() {
+  if (seededFromDisk) return;
+  seededFromDisk = true;
+
+  try {
+    const nameCount = await getDb().prepare(`SELECT COUNT(*) AS n FROM leaderboard_names`).get();
+    if (!nameCount?.n) {
+      try {
+        const diskNames = JSON.parse(fs.readFileSync(LEGACY_NAME_CACHE_PATH, "utf8"));
+        const ids = Object.keys(diskNames || {});
+        for (const uscfId of ids) {
+          const name = diskNames[uscfId];
+          if (typeof name === "string" && name.trim()) {
+            await upsertName(uscfId, name.trim());
+          }
+        }
+        if (ids.length) {
+          console.log(`Seeded leaderboard_names from local JSON (${ids.length} names)`);
+        }
+      } catch {
+        /* no local name cache */
+      }
+    }
+
+    const snap = await loadSnapshotFromDb();
+    if ((!snap || !snap.fetchedAt || !snap.entries.length) && fs.existsSync(LEGACY_CACHE_PATH)) {
+      try {
+        const disk = JSON.parse(fs.readFileSync(LEGACY_CACHE_PATH, "utf8"));
+        if (Array.isArray(disk.entries) && disk.entries.length) {
+          await writeSnapshot(
+            disk.entries.map((e, idx) => ({
+              rank: e.rank ?? idx + 1,
+              name: e.name,
+              earned: e.earned,
+              balance: e.balance,
+              redeemed: e.redeemed ?? 0,
+            })),
+            disk.fetchedAt || new Date().toISOString(),
+          );
+          console.log(`Seeded leaderboard_snapshot from local JSON (${disk.entries.length} players)`);
+        }
+      } catch {
+        /* ignore bad legacy file */
+      }
+    }
+  } catch (err) {
+    console.warn("Leaderboard disk seed skipped:", err.message);
+  }
+}
+
 async function fetchUscfName(memberId) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const res = await fetch(`${USCF_API}/${memberId}`, {
@@ -163,27 +285,15 @@ async function fetchUscfName(memberId) {
   return null;
 }
 
-function writeCache(entries, fetchedAt) {
-  const cache = {
-    entries: entries.map(toPublicEntry),
-    totalPlayers: entries.length,
-    displayLimit: DISPLAY_LIMIT,
-    fetchedAt,
-  };
-  fs.writeFileSync(CACHE_PATH, JSON.stringify(cache, null, 2));
-  memoryCache = cache;
-  return cache;
-}
-
-function publishEntries(entries) {
+async function publishEntries(entries) {
   if (!lastFetchedAt) return;
-  writeCache(entries, lastFetchedAt);
+  await writeSnapshot(entries, lastFetchedAt);
 }
 
 async function resolveMissingNames() {
   if (!lastParsedEntries.length) return;
 
-  const cache = loadNameCache();
+  const cache = await loadNameCacheFromDb();
   const missingIds = [
     ...new Set(
       lastParsedEntries
@@ -193,7 +303,7 @@ async function resolveMissingNames() {
   ];
 
   if (!missingIds.length) {
-    publishEntries(applyCachedNames(lastParsedEntries, cache));
+    await publishEntries(applyCachedNames(lastParsedEntries, cache));
     return;
   }
 
@@ -205,6 +315,7 @@ async function resolveMissingNames() {
       const fullName = await fetchUscfName(uscfId);
       if (fullName) {
         cache[uscfId] = fullName;
+        await upsertName(uscfId, fullName);
         resolved += 1;
       }
     } catch {
@@ -212,15 +323,13 @@ async function resolveMissingNames() {
     }
 
     if (resolved > 0 && resolved % SAVE_EVERY === 0) {
-      saveNameCache(cache);
-      publishEntries(applyCachedNames(lastParsedEntries, cache));
+      await publishEntries(applyCachedNames(lastParsedEntries, cache));
     }
 
     await sleep(REQUEST_DELAY_MS);
   }
 
-  saveNameCache(cache);
-  publishEntries(applyCachedNames(lastParsedEntries, cache));
+  await publishEntries(applyCachedNames(lastParsedEntries, cache));
   console.log(`USCF name resolution finished (${Object.keys(cache).length} cached names)`);
 }
 
@@ -245,24 +354,81 @@ async function fetchSheetCsv() {
   return res.text();
 }
 
+/**
+ * Try to refresh the shared snapshot. Uses a Postgres advisory lock so only one
+ * API instance runs the Sheet + USCF work at a time. Other instances keep serving
+ * the existing snapshot.
+ */
 async function refreshLeaderboardCache({ force = false } = {}) {
   if (refreshPromise && !force) return refreshPromise;
 
   refreshPromise = (async () => {
-    const csv = await fetchSheetCsv();
-    lastParsedEntries = parseLeaderboardRows(parseCsv(csv));
-    lastFetchedAt = new Date().toISOString();
+    const outcome = await withClient(async (exec, client) => {
+      const lock = await client.query("SELECT pg_try_advisory_lock($1) AS ok", [REFRESH_LOCK_KEY]);
+      if (!lock.rows[0]?.ok) {
+        return { acquired: false };
+      }
+      try {
+        const existing = rowToCache(
+          await exec
+            .prepare(
+              `SELECT entries, total_players, display_limit, fetched_at
+               FROM leaderboard_snapshot WHERE id = 1`,
+            )
+            .get(),
+        );
+        if (!force && existing && !isStale(existing.fetchedAt)) {
+          memoryCache = existing;
+          return { acquired: true, cache: existing, skipped: true };
+        }
 
-    const nameCache = loadNameCache();
-    const withNames = applyCachedNames(lastParsedEntries, nameCache);
-    const cache = writeCache(withNames, lastFetchedAt);
+        const csv = await fetchSheetCsv();
+        lastParsedEntries = parseLeaderboardRows(parseCsv(csv));
+        lastFetchedAt = new Date().toISOString();
 
-    console.log(
-      `Leaderboard cache refreshed (${lastParsedEntries.length} players, ${Object.keys(nameCache).length} names cached)`,
-    );
+        const nameRows = await exec.prepare(`SELECT uscf_id, name FROM leaderboard_names`).all();
+        const nameCache = {};
+        for (const row of nameRows) nameCache[row.uscf_id] = row.name;
 
-    queueNameResolution();
-    return cache;
+        const withNames = applyCachedNames(lastParsedEntries, nameCache);
+        const publicEntries = withNames.map(toPublicEntry);
+        await exec
+          .prepare(
+            `INSERT INTO leaderboard_snapshot (id, entries, total_players, display_limit, fetched_at)
+             VALUES (1, ?::jsonb, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET
+               entries = EXCLUDED.entries,
+               total_players = EXCLUDED.total_players,
+               display_limit = EXCLUDED.display_limit,
+               fetched_at = EXCLUDED.fetched_at`,
+          )
+          .run(JSON.stringify(publicEntries), publicEntries.length, DISPLAY_LIMIT, lastFetchedAt);
+
+        const cache = {
+          entries: publicEntries,
+          totalPlayers: publicEntries.length,
+          displayLimit: DISPLAY_LIMIT,
+          fetchedAt: lastFetchedAt,
+        };
+        memoryCache = cache;
+        console.log(
+          `Leaderboard cache refreshed (${lastParsedEntries.length} players, ${Object.keys(nameCache).length} names cached)`,
+        );
+        return { acquired: true, cache, skipped: false };
+      } finally {
+        await client.query("SELECT pg_advisory_unlock($1)", [REFRESH_LOCK_KEY]);
+      }
+    });
+
+    if (!outcome.acquired) {
+      console.log("Leaderboard refresh skipped (another instance holds the lock)");
+      const fromDb = await loadSnapshotFromDb();
+      if (fromDb) memoryCache = fromDb;
+      return fromDb || memoryCache || emptyCache();
+    }
+
+    if (!outcome.skipped) queueNameResolution();
+    return outcome.cache;
   })();
 
   try {
@@ -272,36 +438,45 @@ async function refreshLeaderboardCache({ force = false } = {}) {
   }
 }
 
-function loadCacheFromDisk() {
-  try {
-    const cache = JSON.parse(fs.readFileSync(CACHE_PATH, "utf8"));
-    memoryCache = cache;
-    return cache;
-  } catch {
-    return null;
-  }
+async function ensureFreshLeaderboard() {
+  await seedFromLegacyDiskIfNeeded();
+  const current = memoryCache || (await loadSnapshotFromDb());
+  if (current) memoryCache = current;
+  if (current && !isStale(current.fetchedAt)) return current;
+  return refreshLeaderboardCache({ force: false });
 }
 
-function getLeaderboardCache() {
-  const disk = loadCacheFromDisk();
-  if (disk) return disk;
+async function getLeaderboardCache() {
+  if (memoryCache && !isStale(memoryCache.fetchedAt)) return memoryCache;
+  try {
+    const fromDb = await loadSnapshotFromDb();
+    if (fromDb && fromDb.entries.length) {
+      memoryCache = fromDb;
+      return fromDb;
+    }
+  } catch (err) {
+    console.error("Leaderboard DB read failed:", err.message);
+  }
   if (memoryCache) return memoryCache;
-  return { entries: [], totalPlayers: 0, displayLimit: DISPLAY_LIMIT, fetchedAt: null };
+  return emptyCache();
 }
 
 function startLeaderboardRefreshScheduler() {
-  refreshLeaderboardCache({ force: true }).catch((err) => {
+  ensureFreshLeaderboard().catch((err) => {
     console.error("Initial leaderboard refresh failed:", err.message);
-    loadCacheFromDisk();
-    queueNameResolution();
+    loadSnapshotFromDb()
+      .then((snap) => {
+        if (snap) memoryCache = snap;
+      })
+      .catch(() => {});
   });
 
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(() => {
-    refreshLeaderboardCache({ force: true }).catch((err) => {
+    ensureFreshLeaderboard().catch((err) => {
       console.error("Leaderboard refresh failed:", err.message);
     });
-  }, REFRESH_MS);
+  }, CHECK_MS);
 }
 
 module.exports = {
@@ -309,4 +484,5 @@ module.exports = {
   getLeaderboardCache,
   startLeaderboardRefreshScheduler,
   queueNameResolution,
+  ensureFreshLeaderboard,
 };

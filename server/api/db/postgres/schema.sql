@@ -635,6 +635,25 @@ CREATE INDEX IF NOT EXISTS idx_bac_payment_child ON bac_payment(child_id);
 CREATE INDEX IF NOT EXISTS idx_bac_payment_status ON bac_payment(status);
 CREATE INDEX IF NOT EXISTS idx_bac_payment_provider_txn ON bac_payment(provider_txn_id);
 
+-- Shared BACoin leaderboard cache (one snapshot row + USCF name map). Refreshed by a single
+-- API instance via advisory lock when fetched_at is older than 12 hours.
+CREATE TABLE IF NOT EXISTS leaderboard_snapshot (
+  id             SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  entries        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  total_players  INTEGER NOT NULL DEFAULT 0,
+  display_limit  INTEGER NOT NULL DEFAULT 25,
+  fetched_at     TIMESTAMPTZ
+);
+
+INSERT INTO leaderboard_snapshot (id) VALUES (1)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS leaderboard_names (
+  uscf_id     TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- =============================================================================
 -- After copying rows with explicit ids, move every identity sequence past the
 -- highest id so new inserts don't collide. Safe to re-run.
