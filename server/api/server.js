@@ -5,6 +5,7 @@ const cors = require("cors");
 const path = require("path");
 const apiRoutes = require("./routes");
 const { ping, close: closeDb } = require("./db/pg");
+const { loadSecrets } = require("./services/loadSecrets");
 const { ensureAdminSettingsTable } = require("./services/enrichmentAdminSettings");
 const { startLeaderboardRefreshScheduler } = require("./services/leaderboardFetcher");
 
@@ -83,6 +84,8 @@ if (process.env.NODE_ENV === "production") {
 }
 
 async function start() {
+  // Pull secret settings from AWS Secrets Manager first (no-op unless SECRETS_MANAGER_SECRET_ID is set).
+  await loadSecrets();
   // Fail fast if Aurora is unreachable / the IAM login is rejected, then warm the settings cache.
   await ping();
   await ensureAdminSettingsTable();
