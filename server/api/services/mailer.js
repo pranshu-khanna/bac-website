@@ -1,15 +1,26 @@
 const { SESv2Client, SendEmailCommand } = require("@aws-sdk/client-sesv2");
 const { fromNodeProviderChain } = require("@aws-sdk/credential-providers");
 
-function sesFromAddress() {
-  const raw = String(process.env.SES_FROM || process.env.SMTP_FROM || "").trim();
+/** Strip display names / quotes → bare email (SES rejects spaces in To/From local parts). */
+function bareEmail(value) {
+  let raw = String(value || "").trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"')) ||
+    (raw.startsWith("'") && raw.endsWith("'"))
+  ) {
+    raw = raw.slice(1, -1).trim();
+  }
   const wrapped = raw.match(/<([^>]+)>/);
   return (wrapped ? wrapped[1] : raw).trim();
 }
 
+function sesFromAddress() {
+  return bareEmail(process.env.SES_FROM || process.env.SMTP_FROM);
+}
+
 function contactToAddress() {
   return (
-    String(process.env.CONTACT_TO_EMAIL || "").trim() ||
+    bareEmail(process.env.CONTACT_TO_EMAIL) ||
     sesFromAddress() ||
     "info.studiva@gmail.com"
   );
@@ -38,10 +49,12 @@ async function sendSesEmail({ to, subject, text, replyTo }) {
   if (!from) {
     throw new Error("Email is not configured. Set SES_FROM to an address verified in Amazon SES.");
   }
+  const toAddr = bareEmail(to);
+  const reply = replyTo ? bareEmail(replyTo) : "";
 
   const input = {
     FromEmailAddress: from,
-    Destination: { ToAddresses: [to] },
+    Destination: { ToAddresses: [toAddr] },
     Content: {
       Simple: {
         Subject: { Data: subject },
@@ -49,17 +62,20 @@ async function sendSesEmail({ to, subject, text, replyTo }) {
       },
     },
   };
-  if (replyTo) input.ReplyToAddresses = [replyTo];
+  if (reply) input.ReplyToAddresses = [reply];
 
   await getSesClient().send(new SendEmailCommand(input));
-  return { to, from };
+  return { to: toAddr, from };
 }
 
 async function sendContactMessage({ name, email, message }) {
   const to = contactToAddress();
   const safeName = (name || "").trim() || "Anonymous";
-  const safeEmail = email.trim();
+  const safeEmail = bareEmail(email);
   const safeMessage = message.trim();
+  if (!safeEmail) {
+    throw new Error("A valid reply email is required.");
+  }
 
   await sendSesEmail({
     to,
