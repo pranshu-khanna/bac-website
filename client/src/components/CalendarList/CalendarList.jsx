@@ -63,6 +63,10 @@ export default function CalendarList({ items = [], error = false, calendarUrl, e
                   <a className="cal-register" href={item.registerUrl} target="_blank" rel="noreferrer">
                     Register on ChessRoster ↗
                   </a>
+                ) : item.detailsUrl ? (
+                  <a className="cal-register" href={item.detailsUrl} target="_blank" rel="noreferrer">
+                    Event details ↗
+                  </a>
                 ) : null}
               </div>
             </li>

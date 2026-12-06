@@ -4,6 +4,9 @@
  * - Source: the calendar's public iCal export. Override with BAC_CALENDAR_ICS_URL (e.g. a private
  *   feed URL) if the calendar is ever made private.
  * - Recurring events (RRULE) are expanded, EXDATE removals and single-occurrence overrides applied.
+ * - Registration links come from the event description (ChessRoster). When the description only has
+ *   a generic chessroster.com home link (or none), we infer the usual YYMMDDquads / swiss / c4l /
+ *   open slug from the Pacific date + title.
  * - Results are cached for 15 minutes. If Google is unreachable we keep serving the last good copy
  *   and retry in a minute, so the pages never go blank because of a network blip.
  */
@@ -15,6 +18,8 @@ const FEED_URL =
   `https://calendar.google.com/calendar/ical/${encodeURIComponent(CALENDAR_ID)}/public/basic.ics`;
 const CALENDAR_URL =
   "https://calendar.google.com/calendar/u/0/r?cid=bGU0MHV2bHF0ZTViM3VxZzFiMnYxaDhhZjRAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ";
+const TOURNAMENT_LIST_URL = "https://bayareachess.com/events/tournament-list/";
+const CHESSROSTER_HOST = "bayareachess.chessroster.com";
 
 const TTL_MS = 15 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -23,7 +28,7 @@ const LOOKAHEAD_DAYS = 180;
 const LOOKBEHIND_MS = 3 * 24 * 60 * 60 * 1000; // so multi-day events that started earlier still show
 const MAX_ITEMS = 150;
 
-const REGISTER_RE = /https?:\/\/bayareachess\.chessroster\.com\/[^\s<"'&\\]+/i;
+const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 // Leading emoji in the calendar titles (🏆 💲 🪙 😊 ⭐ 🕰️ …) — dropped for display.
 const LEADING_EMOJI_RE = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 
@@ -35,10 +40,102 @@ function localYmd(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function pacificYymmdd(startIsoOrDate) {
+  const d = startIsoOrDate instanceof Date ? startIsoOrDate : new Date(startIsoOrDate);
+  if (Number.isNaN(+d)) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const y = parts.find((p) => p.type === "year")?.value?.slice(-2);
+  const m = parts.find((p) => p.type === "month")?.value;
+  const day = parts.find((p) => p.type === "day")?.value;
+  return y && m && day ? `${y}${m}${day}` : null;
+}
+
+/** ChessRoster path suffix used by recurring kids/cash events. */
+function chessrosterSuffix(title) {
+  const t = String(title || "").toLowerCase();
+  if (/chess4less/.test(t)) return "c4l";
+  if (/cash day/.test(t)) return "open";
+  if (/\bswiss\b/.test(t)) return "swiss";
+  if (/\bquads\b/.test(t)) return "quads";
+  return null;
+}
+
+function unwrapGoogleRedirect(raw) {
+  let url = String(raw || "")
+    .replace(/&amp;/gi, "&")
+    .replace(/[),.;]+$/g, "");
+  try {
+    const u = new URL(url);
+    if (/\.google\./i.test(u.hostname) && /\/url/.test(u.pathname)) {
+      const q = u.searchParams.get("q");
+      if (q) url = q;
+    }
+  } catch {
+    /* keep original */
+  }
+  return url;
+}
+
+function extractUrls(text) {
+  const matches = String(text || "").match(URL_RE) || [];
+  return [...new Set(matches.map(unwrapGoogleRedirect))];
+}
+
+function chessrosterEventUrl(urls) {
+  for (const u of urls) {
+    try {
+      const parsed = new URL(u);
+      if (parsed.hostname.replace(/^www\./, "") !== CHESSROSTER_HOST) continue;
+      const path = parsed.pathname.replace(/\/+$/, "");
+      if (path && path !== "/") return `https://${CHESSROSTER_HOST}${path}`;
+    } catch {
+      /* skip */
+    }
+  }
+  return null;
+}
+
+function detailsFallbackUrl(urls) {
+  const prefer = [
+    /bayareachess\.com\/my\/signature/i,
+    /bayareachess\.com\/signature/i,
+    /bayareachess\.com\/events/i,
+  ];
+  for (const re of prefer) {
+    const hit = urls.find((u) => re.test(u));
+    if (hit) return hit.replace(/^http:\/\//i, "https://");
+  }
+  return null;
+}
+
+function inferChessrosterUrl(title, start) {
+  const suffix = chessrosterSuffix(title);
+  const ymd = pacificYymmdd(start);
+  if (!suffix || !ymd) return null;
+  return `https://${CHESSROSTER_HOST}/${ymd}${suffix}`;
+}
+
+function resolveLinks(title, description, start) {
+  const urls = extractUrls(description);
+  let registerUrl = chessrosterEventUrl(urls);
+  if (!registerUrl) registerUrl = inferChessrosterUrl(title, start);
+
+  let detailsUrl = null;
+  if (!registerUrl) {
+    detailsUrl = detailsFallbackUrl(urls) || TOURNAMENT_LIST_URL;
+  }
+  return { registerUrl, detailsUrl };
+}
+
 function toItem(ev, start, end, uid) {
   const allDay = ev.datetype === "date";
   const title = String(ev.summary || "").replace(LEADING_EMOJI_RE, "").trim();
-  const reg = REGISTER_RE.exec(String(ev.description || ""));
+  const { registerUrl, detailsUrl } = resolveLinks(title, ev.description || "", start);
   return {
     id: `${uid}|${start.toISOString()}`,
     title,
@@ -48,7 +145,8 @@ function toItem(ev, start, end, uid) {
     end: end && !allDay ? end.toISOString() : null,
     endDate: allDay && end ? localYmd(new Date(end.getTime() - 1)) : null,
     location: String(ev.location || "").replace(/\s+/g, " ").trim() || null,
-    registerUrl: reg ? reg[0] : null,
+    registerUrl,
+    detailsUrl,
   };
 }
 
@@ -142,4 +240,12 @@ async function getUpcomingEvents() {
   };
 }
 
-module.exports = { getUpcomingEvents, parseFeed, CALENDAR_URL };
+module.exports = {
+  getUpcomingEvents,
+  parseFeed,
+  CALENDAR_URL,
+  // exported for tests / debugging
+  resolveLinks,
+  inferChessrosterUrl,
+  unwrapGoogleRedirect,
+};

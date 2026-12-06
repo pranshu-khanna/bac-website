@@ -198,6 +198,10 @@ export default function FeedCalendar({ items = [], error = false, calendarUrl, e
                       <a className="enr-cal-register" href={item.registerUrl} target="_blank" rel="noreferrer">
                         Register on ChessRoster ↗
                       </a>
+                    ) : item.detailsUrl ? (
+                      <a className="enr-cal-register" href={item.detailsUrl} target="_blank" rel="noreferrer">
+                        Event details ↗
+                      </a>
                     ) : null}
                   </li>
                 ))}
