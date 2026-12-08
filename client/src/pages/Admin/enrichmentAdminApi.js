@@ -48,61 +48,28 @@ export async function fetchNavCounts() {
   }
 }
 
+let dashboardCache = null;
+let dashboardCacheYear = null;
+
+async function loadAdminDashboard(year = new Date().getFullYear()) {
+  const y = Number(year) || new Date().getFullYear();
+  if (dashboardCache && dashboardCacheYear === y) return dashboardCache;
+  const { data } = await api.get("/enrichment/admin/dashboard", { params: { year: y } });
+  dashboardCache = data;
+  dashboardCacheYear = y;
+  return data;
+}
+
 /** Top summary tiles. */
 export async function fetchDashboardStats() {
-  // TODO SQL: aggregate active offerings, open registrations, enrolled students, archived.
-  await delay();
-  return [
-    {
-      id: "active",
-      label: "Active Enrichments",
-      value: 24,
-      icon: "grid",
-      trend: { dir: "up", pct: "+5%", note: "5% more than last term" },
-    },
-    {
-      id: "registrations",
-      label: "Open Registrations",
-      value: 186,
-      icon: "user",
-      trend: { dir: "up", pct: "+15%", note: "Families signed up this month" },
-    },
-    {
-      id: "students",
-      label: "Students Enrolled",
-      value: 412,
-      icon: "users",
-      trend: { dir: "up", pct: "+9%", note: "Across all enrichment types" },
-    },
-    {
-      id: "archived",
-      label: "Archived Offerings",
-      value: 38,
-      icon: "box",
-      trend: { dir: "down", pct: "-2%", note: "Past offerings, restorable" },
-    },
-  ];
+  const data = await loadAdminDashboard();
+  return data.stats;
 }
 
 /** Stacked bar chart: enrollments by month × category. */
 export async function fetchEnrollmentsByMonth() {
-  // TODO SQL: monthly enrollment counts joined to offering kind (afterschool/club/online/camp).
-  await delay();
-  const categories = [
-    { id: "afterschool", label: "Afterschool", color: "#2bb673" },
-    { id: "club", label: "Club", color: "#3b82f6" },
-    { id: "online", label: "Online", color: "#7dd3fc" },
-    { id: "camp", label: "Camp", color: "#f59e0b" },
-  ];
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // Relative stack heights matching the mock silhouette (0–100 scale per series).
-  const series = {
-    afterschool: [28, 32, 40, 48, 52, 45, 30, 35, 55, 62, 48, 42],
-    club: [22, 24, 30, 35, 38, 34, 20, 22, 40, 48, 36, 30],
-    online: [18, 20, 24, 28, 30, 26, 16, 18, 32, 38, 28, 24],
-    camp: [8, 10, 12, 14, 16, 22, 48, 52, 18, 20, 14, 12],
-  };
-  return { categories, months, series };
+  const data = await loadAdminDashboard();
+  return data.enrollments;
 }
 
 /** Calendar markers for program start dates in a given YYYY-MM. */
@@ -125,25 +92,10 @@ export async function fetchStartDates(yearMonth = "2026-10") {
   };
 }
 
-/** Stacked bar chart: payments (relative $) by month × category. */
+/** Stacked bar chart: payments ($) by month × category. */
 export async function fetchPaymentsByMonth() {
-  // TODO SQL: monthly payment totals joined to offering kind.
-  await delay();
-  const categories = [
-    { id: "afterschool", label: "Afterschool", color: "#2bb673" },
-    { id: "club", label: "Club", color: "#3b82f6" },
-    { id: "online", label: "Online", color: "#7dd3fc" },
-    { id: "camp", label: "Camp", color: "#f59e0b" },
-  ];
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // Relative stack heights (0–100 scale per series) — camp peaks in summer.
-  const series = {
-    afterschool: [34, 38, 44, 50, 56, 42, 22, 26, 58, 64, 52, 46],
-    club: [18, 20, 24, 28, 30, 26, 14, 16, 32, 36, 28, 22],
-    online: [14, 16, 20, 22, 24, 20, 12, 14, 26, 30, 22, 18],
-    camp: [6, 8, 10, 12, 14, 36, 62, 58, 16, 14, 10, 8],
-  };
-  return { categories, months, series };
+  const data = await loadAdminDashboard();
+  return data.payments;
 }
 
 /** Alerts / attention items. */
@@ -175,15 +127,22 @@ export async function fetchNeedsAttention() {
 
 /** Load everything the dashboard needs in parallel. */
 export async function fetchEnrichmentDashboard() {
-  const [navCounts, stats, enrollments, payments, startDates, attention] = await Promise.all([
+  dashboardCache = null;
+  dashboardCacheYear = null;
+  const [navCounts, dash, startDates, attention] = await Promise.all([
     fetchNavCounts(),
-    fetchDashboardStats(),
-    fetchEnrollmentsByMonth(),
-    fetchPaymentsByMonth(),
+    loadAdminDashboard(),
     fetchStartDates("2026-10"),
     fetchNeedsAttention(),
   ]);
-  return { navCounts, stats, enrollments, payments, startDates, attention };
+  return {
+    navCounts,
+    stats: dash.stats,
+    enrollments: dash.enrollments,
+    payments: dash.payments,
+    startDates,
+    attention,
+  };
 }
 
 /**

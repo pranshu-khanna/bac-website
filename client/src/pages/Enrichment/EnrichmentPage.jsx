@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
 import api from "../../axios";
 import { useAuth } from "../../context/AuthContext";
 import PageFrame from "../../components/PageFrame/PageFrame";
+import PayPalButtons from "../../components/PayPalButtons/PayPalButtons";
 import EnrichmentReturnBar from "./EnrichmentReturnBar";
 import { formatProgramPage } from "./formatProgramPage";
 import "./Enrichment.scss";
+
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || "";
 
 function isLocalHref(href) {
   return typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
@@ -199,6 +202,8 @@ function ContactSchoolModal({ schoolName, details, onClose }) {
 
 function RegisterPanel({
   feeText,
+  feeCents,
+  offeringId,
   isAuthenticated,
   returnPath,
   registerWithSchool,
@@ -206,8 +211,136 @@ function RegisterPanel({
   schoolName,
 }) {
   const [contactOpen, setContactOpen] = useState(false);
+  const [children, setChildren] = useState([]);
+  const [selectedChildId, setSelectedChildId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [grade, setGrade] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
+  const [checkout, setCheckout] = useState(null); // { paymentId, amountCents }
+  const paymentIdRef = useRef(null);
+
   const feeLabel = feeText ? `REGISTER - ${feeText}` : "REGISTER";
   const next = encodeURIComponent(returnPath || "/enrichment");
+  const numericFeeMissing = feeCents == null;
+  const isFree = feeCents === 0;
+
+  const loadChildren = useCallback(async () => {
+    const res = await api.get("/family/children");
+    const list = res.data.children || [];
+    setChildren(list);
+    setSelectedChildId((prev) => {
+      if (prev && list.some((c) => c.id === prev)) return prev;
+      return list[0]?.id ?? null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || registerWithSchool) return undefined;
+    let cancelled = false;
+    setError(null);
+    loadChildren().catch((err) => {
+      if (!cancelled) {
+        setError(err?.response?.data?.error || "Could not load children.");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, registerWithSchool, loadChildren]);
+
+  useEffect(() => {
+    paymentIdRef.current = checkout?.paymentId ?? null;
+  }, [checkout]);
+
+  const handleAddChild = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.post("/family/children", { firstName, lastName, grade });
+      setFirstName("");
+      setLastName("");
+      setGrade("");
+      setAdding(false);
+      await loadChildren();
+      if (res.data.child?.id) setSelectedChildId(res.data.child.id);
+    } catch (err) {
+      setError(err?.response?.data?.error || "Could not add child.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegister = async () => {
+    setError(null);
+    setSuccess(null);
+    if (!offeringId) {
+      setError("This program cannot be registered online.");
+      return;
+    }
+    if (!selectedChildId) {
+      setError("Select or add a child first.");
+      return;
+    }
+    if (numericFeeMissing) {
+      setError(
+        "Online payment is not set up for this program yet (missing numeric fee). Please contact Bay Area Chess.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api.post("/checkout/registrations", {
+        offeringId,
+        childId: selectedChildId,
+      });
+      if (!res.data.needsPayment) {
+        setSuccess("Enrolled — no payment due.");
+        paymentIdRef.current = null;
+        setCheckout(null);
+        return;
+      }
+      paymentIdRef.current = res.data.paymentId;
+      setCheckout({ paymentId: res.data.paymentId, amountCents: res.data.amountCents });
+    } catch (err) {
+      setError(err?.response?.data?.error || "Could not start registration.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createPaypalOrder = useCallback(async () => {
+    const paymentId = paymentIdRef.current;
+    if (!paymentId) throw new Error("Missing payment.");
+    const res = await api.post("/checkout/paypal/create-order", { paymentId });
+    return res.data.orderId;
+  }, []);
+
+  const onPaypalApprove = useCallback(
+    async (data) => {
+      const paymentId = paymentIdRef.current;
+      setError(null);
+      try {
+        await api.post("/checkout/paypal/capture", {
+          paymentId,
+          orderId: data.orderID,
+        });
+        setSuccess("Payment received — you are enrolled.");
+        setCheckout(null);
+      } catch (err) {
+        setError(err?.response?.data?.error || "Payment capture failed.");
+      }
+    },
+    [],
+  );
+
+  const onPaypalError = useCallback((message) => {
+    setError(message || "PayPal error");
+  }, []);
 
   if (registerWithSchool) {
     return (
@@ -255,14 +388,133 @@ function RegisterPanel({
   return (
     <aside className="enr-register-panel" aria-label="Registration">
       <h2 className="enr-register-title">{feeLabel}</h2>
-      <div className="enr-register-children">
-        <strong>Children</strong>
-        <p className="enr-register-copy">Select a child from your account to enroll in this program.</p>
-      </div>
-      <button type="button" className="enr-register-submit" disabled>
-        Register Child
-      </button>
-      <p className="enr-register-hint">Child profiles and checkout are coming next.</p>
+
+      {success ? <p className="enr-register-success">{success}</p> : null}
+      {error ? <p className="enr-register-error">{error}</p> : null}
+
+      {!success ? (
+        <>
+          <div className="enr-register-children">
+            <strong>Children</strong>
+            {children.length ? (
+              <ul className="enr-register-child-list">
+                {children.map((child) => (
+                  <li key={child.id}>
+                    <label className="enr-register-child-option">
+                      <input
+                        type="radio"
+                        name="enr-child"
+                        checked={selectedChildId === child.id}
+                        onChange={() => {
+                          setSelectedChildId(child.id);
+                          setCheckout(null);
+                        }}
+                        disabled={busy || Boolean(checkout)}
+                      />
+                      <span>
+                        {child.firstName} {child.lastName}
+                        {child.grade ? ` (grade ${child.grade})` : ""}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="enr-register-copy">No children on your account yet. Add one below.</p>
+            )}
+
+            {adding ? (
+              <form className="enr-register-add" onSubmit={handleAddChild}>
+                <input
+                  className="enr-register-input"
+                  placeholder="First name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  required
+                  disabled={busy}
+                />
+                <input
+                  className="enr-register-input"
+                  placeholder="Last name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  required
+                  disabled={busy}
+                />
+                <input
+                  className="enr-register-input"
+                  placeholder="Grade (optional)"
+                  value={grade}
+                  onChange={(e) => setGrade(e.target.value)}
+                  disabled={busy}
+                />
+                <div className="enr-register-add-actions">
+                  <button type="submit" className="enr-register-submit" disabled={busy}>
+                    Save child
+                  </button>
+                  <button
+                    type="button"
+                    className="enr-register-secondary"
+                    disabled={busy}
+                    onClick={() => setAdding(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="enr-register-secondary"
+                disabled={busy || Boolean(checkout)}
+                onClick={() => setAdding(true)}
+              >
+                Add child
+              </button>
+            )}
+          </div>
+
+          {numericFeeMissing ? (
+            <p className="enr-register-hint">
+              Online payment is not set up for this program yet (missing numeric fee).
+            </p>
+          ) : null}
+
+          {!checkout ? (
+            <button
+              type="button"
+              className="enr-register-submit"
+              disabled={busy || !selectedChildId || numericFeeMissing}
+              onClick={handleRegister}
+            >
+              {busy ? "Working…" : isFree ? "Register Child" : "Continue to payment"}
+            </button>
+          ) : (
+            <div className="enr-register-paypal">
+              <p className="enr-register-copy">
+                Pay {(checkout.amountCents / 100).toLocaleString("en-US", {
+                  style: "currency",
+                  currency: "USD",
+                })}{" "}
+                with PayPal to finish enrollment.
+              </p>
+              <PayPalButtons
+                clientId={PAYPAL_CLIENT_ID}
+                createOrder={createPaypalOrder}
+                onApprove={onPaypalApprove}
+                onError={onPaypalError}
+              />
+              <button
+                type="button"
+                className="enr-register-secondary"
+                onClick={() => setCheckout(null)}
+              >
+                Cancel payment
+              </button>
+            </div>
+          )}
+        </>
+      ) : null}
     </aside>
   );
 }
@@ -527,6 +779,8 @@ export default function EnrichmentPage() {
               />
               <RegisterPanel
                 feeText={feeText}
+                feeCents={page.feeCents ?? null}
+                offeringId={page.offeringId ?? null}
                 isAuthenticated={isAuthenticated}
                 returnPath={pathname}
                 registerWithSchool={Boolean(page.registerWithSchool)}

@@ -345,11 +345,15 @@ export default function AdminEnrichmentAll({
                     <td>
                       <div className="enr-adm-enroll">
                         <span>
-                          {row.enrolled}/{row.capacity}
+                          {row.capacity > 0
+                            ? `${row.enrolled}/${row.capacity}`
+                            : row.enrolled}
                         </span>
-                        <span className={`enr-adm-enroll-bar enr-adm-enroll-bar--${barTone}`}>
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
+                        {row.capacity > 0 ? (
+                          <span className={`enr-adm-enroll-bar enr-adm-enroll-bar--${barTone}`}>
+                            <i style={{ width: `${pct}%` }} />
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td className="enr-adm-price">{formatPrice(row.priceCents)}</td>

@@ -1,0 +1,295 @@
+.account-page {
+  padding: 1.5rem 0 3rem;
+}
+
+.account-shell {
+  max-width: 52rem;
+}
+
+.account-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-condensed);
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-dark);
+}
+
+.account-intro {
+  margin: 0 0 1.25rem;
+  color: var(--warm-gray);
+  line-height: 1.5;
+}
+
+.account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1.25rem;
+  border-bottom: 1px solid rgba(39, 115, 174, 0.16);
+}
+
+.account-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: -1px;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--warm-gray);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.account-tab.is-active {
+  color: var(--ink-dark);
+  border-bottom-color: var(--ink);
+}
+
+.account-card {
+  padding: 1.1rem 1.15rem;
+  border: 1px solid rgba(39, 115, 174, 0.14);
+  border-radius: 10px;
+  background: var(--ink-pale);
+}
+
+.account-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.account-form-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .account-form-row--2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.account-label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.account-input {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(39, 115, 174, 0.25);
+  border-radius: 6px;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  background: var(--ivory);
+  color: var(--text);
+}
+
+.account-input::placeholder {
+  color: var(--warm-gray);
+  opacity: 0.85;
+}
+
+.account-input--readonly,
+.account-input:disabled {
+  background: var(--ink-soft);
+  color: var(--warm-gray);
+  cursor: not-allowed;
+}
+
+.account-hint {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--warm-gray);
+}
+
+.account-section-label {
+  margin: 0.55rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.account-form > .account-section-label:first-child {
+  margin-top: 0;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.account-msg {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.account-msg--ok {
+  color: #027a48;
+  font-weight: 600;
+}
+
+.account-msg--err {
+  color: #b42318;
+}
+
+.account-pay-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.account-pay-table th,
+.account-pay-table td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid rgba(39, 115, 174, 0.14);
+  vertical-align: top;
+}
+
+.account-pay-table th {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--warm-gray);
+}
+
+.account-pay-empty {
+  margin: 0;
+  color: var(--warm-gray);
+}
+
+.account-family {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.account-textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  line-height: 1.4;
+}
+
+.account-child-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.account-child-summary .account-child-head {
+  margin-bottom: 0;
+}
+
+.account-child-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.account-child-name {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.account-child-meta {
+  margin: 0.25rem 0 0;
+  color: var(--warm-gray);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.account-status-pill {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #e8f5ee;
+  color: #027a48;
+}
+
+.account-status-pill.is-pending {
+  background: #fff4e5;
+  color: #b54708;
+}
+
+.account-status-pill.is-failed {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+[data-theme="dark"] .account-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(91, 163, 217, 0.22);
+}
+
+[data-theme="dark"] .account-tabs {
+  border-bottom-color: rgba(91, 163, 217, 0.22);
+}
+
+[data-theme="dark"] .account-input,
+[data-theme="dark"] .account-input--readonly,
+[data-theme="dark"] .account-input:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(91, 163, 217, 0.28);
+  color: var(--text);
+}
+
+[data-theme="dark"] .account-input--readonly,
+[data-theme="dark"] .account-input:disabled {
+  color: var(--warm-gray);
+}
+
+[data-theme="dark"] .account-pay-table th,
+[data-theme="dark"] .account-pay-table td {
+  border-bottom-color: rgba(91, 163, 217, 0.18);
+}
+
+[data-theme="dark"] .account-status-pill {
+  background: rgba(2, 122, 72, 0.22);
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .account-status-pill.is-pending {
+  background: rgba(181, 71, 8, 0.24);
+  color: #fdba74;
+}
+
+[data-theme="dark"] .account-status-pill.is-failed {
+  background: rgba(180, 35, 24, 0.24);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .account-msg--ok {
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .account-msg--err {
+  color: #fca5a5;
+}

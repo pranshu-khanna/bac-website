@@ -58,21 +58,28 @@ export default function Login() {
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const { login, user, logout } = useAuth();
+  const { login, user } = useAuth();
 
   const goAfterLogin = () => {
     const fromQuery = searchParams.get("next");
     const fromStore = sessionStorage.getItem(LOGIN_NEXT_KEY);
     sessionStorage.removeItem(LOGIN_NEXT_KEY);
-    if (fromQuery || fromStore) {
-      navigate(safeNextPath(fromQuery || fromStore, "/admin"), { replace: true });
-    }
+    navigate(safeNextPath(fromQuery || fromStore, "/account"), { replace: true });
   };
 
   useEffect(() => {
     const next = searchParams.get("next");
-    if (next) sessionStorage.setItem(LOGIN_NEXT_KEY, safeNextPath(next, "/admin"));
+    if (next) sessionStorage.setItem(LOGIN_NEXT_KEY, safeNextPath(next, "/account"));
   }, [searchParams]);
+
+  useEffect(() => {
+    if (user && mode === "signin") {
+      const fromQuery = searchParams.get("next");
+      const fromStore = sessionStorage.getItem(LOGIN_NEXT_KEY);
+      sessionStorage.removeItem(LOGIN_NEXT_KEY);
+      navigate(safeNextPath(fromQuery || fromStore, "/account"), { replace: true });
+    }
+  }, [user, mode, navigate, searchParams]);
 
   const resetToken = useMemo(() => {
     if (searchParams.get("mode") === "reset") return searchParams.get("token") || "";
@@ -297,9 +304,6 @@ export default function Login() {
   if (!meta) {
     return (
       <main className="content-main login-page">
-        <div className="login-banner" role="status">
-          Login functionality is not ready yet.
-        </div>
         <div className="login-shell">
           <p className="muted">Loading…</p>
         </div>
@@ -312,9 +316,6 @@ export default function Login() {
 
   return (
     <main className="content-main login-page">
-      <div className="login-banner" role="status">
-        Login functionality is not ready yet.
-      </div>
       <div className="login-shell">
         <div className="login-card">
           <header className="login-card-header">
@@ -338,19 +339,7 @@ export default function Login() {
             ) : null}
           </header>
 
-          {user && mode === "signin" ? (
-            <div className="login-signed-in">
-              <p>
-                Signed in as <strong>{user.name || user.email}</strong>
-              </p>
-              {user.email ? <p className="login-signed-in-email">{user.email}</p> : null}
-              <button type="button" className="btn secondary login-submit" onClick={logout}>
-                Sign out
-              </button>
-            </div>
-          ) : null}
-
-          {(!user || mode !== "signin") && (mode === "signin" || mode === "signup") ? (
+          {(mode === "signin" || mode === "signup") ? (
             <>
               <button
                 type="button"

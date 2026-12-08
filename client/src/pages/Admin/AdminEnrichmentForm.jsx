@@ -951,31 +951,35 @@ export default function AdminEnrichmentForm({
               <h3>Registration summary</h3>
               <p className="enr-adm-reg-filled">
                 <strong>
-                  {meta.enrolled} / {meta.capacity}
+                  {meta.capacity > 0
+                    ? `${meta.enrolled || 0} / ${meta.capacity}`
+                    : meta.enrolled || 0}
                 </strong>{" "}
-                seats filled
+                {meta.capacity > 0 ? "seats filled" : "enrolled"}
               </p>
-              <span className="enr-adm-enroll-bar enr-adm-enroll-bar--full">
-                <i
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round((meta.enrolled / Math.max(meta.capacity, 1)) * 100),
-                    )}%`,
-                  }}
-                />
-              </span>
+              {meta.capacity > 0 ? (
+                <span className="enr-adm-enroll-bar enr-adm-enroll-bar--full">
+                  <i
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((meta.enrolled / Math.max(meta.capacity, 1)) * 100),
+                      )}%`,
+                    }}
+                  />
+                </span>
+              ) : null}
               <ul className="enr-adm-reg-meta">
                 <li>
-                  Waitlist: <strong>{meta.waitlist} families</strong>
+                  Waitlist: <strong>{meta.waitlist || 0} families</strong>
                 </li>
                 <li>
                   Revenue:{" "}
                   <strong>
-                    ${(meta.revenueCents / 100).toLocaleString("en-US")}
+                    ${((meta.revenueCents || 0) / 100).toLocaleString("en-US")}
                   </strong>
                 </li>
-                <li>Last edited: {meta.lastEdited}</li>
+                <li>Last edited: {meta.lastEdited || "—"}</li>
               </ul>
               <button type="button" className="enr-adm-inline-action">
                 View registrations →

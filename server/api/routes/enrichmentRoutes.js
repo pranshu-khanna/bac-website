@@ -4,6 +4,7 @@ const {
   getEnrichmentPage,
   getEnrichmentCalendar,
   getEnrichmentTypeCounts,
+  getAdminDashboard,
   getEnrichmentAccess,
   listAdminOfferings,
   listArchivedOfferings,
@@ -47,6 +48,7 @@ router.get("/calendar", getEnrichmentCalendar);
 // programs inside the handlers, or get read-only lookups. Everything else stays admin-only.
 router.get("/admin/access", requireEnrichmentAccess, getEnrichmentAccess);
 router.get("/admin/type-counts", requireEnrichmentAccess, getEnrichmentTypeCounts); // admin or coach (scoped)
+router.get("/admin/dashboard", requireEnrichmentAccess, getAdminDashboard); // admin or coach (scoped)
 router.get("/admin/offerings", requireEnrichmentAccess, listAdminOfferings); // admin or coach (scoped)
 router.get("/admin/offerings/archived", requireEnrichmentAdmin, listArchivedOfferings);
 router.get("/admin/coaches", requireEnrichmentAccess, listAdminCoaches); // admin or coach (read-only names)

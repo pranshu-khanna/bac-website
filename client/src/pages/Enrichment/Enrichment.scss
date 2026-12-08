@@ -268,6 +268,86 @@
   color: var(--warm-gray);
 }
 
+.enr-register-error {
+  margin: 0 0 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: #b42318;
+}
+
+.enr-register-success {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #027a48;
+  font-weight: 600;
+}
+
+.enr-register-child-list {
+  list-style: none;
+  margin: 0 0 0.65rem;
+  padding: 0;
+}
+
+.enr-register-child-option {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.enr-register-add {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.65rem;
+}
+
+.enr-register-input {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid rgba(39, 115, 174, 0.25);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--ivory);
+  color: var(--text);
+}
+
+.enr-register-add-actions {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.enr-register-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0.15rem 0 0.4rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgba(39, 115, 174, 0.28);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-dark);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.enr-register-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.enr-register-paypal {
+  margin-top: 0.35rem;
+}
+
+.enr-paypal-host {
+  min-height: 2.75rem;
+  margin: 0.35rem 0 0.5rem;
+}
+
 /* "Contact School" modal (afterschool programs that register directly with the school) */
 .enr-modal-backdrop {
   position: fixed;
@@ -486,6 +566,22 @@
 
 [data-theme="dark"] .enr-register-auth-link {
   color: #8ec5f0;
+}
+
+[data-theme="dark"] .enr-register-input,
+[data-theme="dark"] .enr-register-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(91, 163, 217, 0.28);
+  color: var(--text);
+}
+
+[data-theme="dark"] .enr-modal {
+  background: var(--ivory);
+  color: var(--text);
+}
+
+[data-theme="dark"] .enr-modal-title {
+  color: var(--ink-dark);
 }
 
 [data-theme="dark"] .enr-school-media {
@@ -1116,6 +1212,30 @@ a.enr-fact-value:hover {
   border-radius: 14px;
   background: #fbf7e6;
   color: #1b3f66;
+}
+
+[data-theme="dark"] .enr-featured-inner {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .enr-featured-card h3,
+[data-theme="dark"] .enr-featured-detail {
+  color: #f5f8fc;
+}
+
+[data-theme="dark"] .enr-featured-tag {
+  color: #ecc046;
+}
+
+[data-theme="dark"] .enr-featured-details {
+  background: rgba(236, 192, 70, 0.12);
+  border-color: rgba(236, 192, 70, 0.35);
+  color: #f5f8fc;
+}
+
+[data-theme="dark"] .enr-featured-media {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(91, 163, 217, 0.4);
 }
 
 .enr-featured-details p {
@@ -2143,6 +2263,11 @@ a.enr-fact-value:hover {
 [data-theme="dark"] .enr-school-program,
 [data-theme="dark"] .enr-gmap-fallback-note {
   background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme="dark"] .enr-schools-search input {
+  color: var(--text);
+  border-color: rgba(91, 163, 217, 0.28);
 }
 
 [data-theme="dark"] .enr-gmap-fallback {

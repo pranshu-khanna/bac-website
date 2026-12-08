@@ -161,15 +161,18 @@
   color: #333;
 }
 
-/*
- * The admin console is always light, even when the public site is in dark mode
- * ([data-theme="dark"] on <html>), so the editor must not switch to light-on-light text.
- */
 .enr-rte-select,
 .enr-rte-source {
-  color: #222;
+  color: var(--enr-adm-ink, #222);
 }
 
 .enr-rte-source {
-  background: #fff;
+  background: var(--enr-adm-card, #fff);
+}
+
+[data-theme="dark"] .enr-rte-select,
+[data-theme="dark"] .enr-rte-source {
+  color: var(--enr-adm-ink);
+  background: var(--enr-adm-soft);
+  border-color: var(--enr-adm-line);
 }

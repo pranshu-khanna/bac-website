@@ -5,6 +5,9 @@ const {
   getEnrichmentPage,
   getEnrichmentCalendar,
   getOfferingTypeCounts,
+  getAdminDashboardStats,
+  getAdminEnrollmentsByMonth,
+  getAdminPaymentsByMonth,
   listAdminOfferings,
   listArchivedOfferings,
   listAdminCoaches,
@@ -102,6 +105,22 @@ exports.getEnrichmentTypeCounts = async (req, res) => {
   } catch (err) {
     console.error("getEnrichmentTypeCounts failed:", err);
     res.status(500).json({ error: "Could not load enrichment type counts" });
+  }
+};
+
+exports.getAdminDashboard = async (req, res) => {
+  try {
+    const scope = coachScope(req);
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const [stats, enrollments, payments] = await Promise.all([
+      getAdminDashboardStats(scope),
+      getAdminEnrollmentsByMonth(scope, year),
+      getAdminPaymentsByMonth(scope, year),
+    ]);
+    res.json({ stats, enrollments, payments, year });
+  } catch (err) {
+    console.error("getAdminDashboard failed:", err);
+    res.status(500).json({ error: "Could not load enrichment dashboard" });
   }
 };
 

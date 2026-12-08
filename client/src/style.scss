@@ -27,3 +27,59 @@
 .landing-membership-card-sub{color:var(--warm-gray)}
 
 [data-theme="dark"] .logo-title{color:#fff}
+.site--admin-enrichment{background:var(--cream);min-height:100vh}
+[data-theme="dark"] .site--admin-enrichment{background:var(--cream);color:var(--text)}
+[data-theme="dark"] .contact-form-error,
+[data-theme="dark"] .home-events-notice,
+[data-theme="dark"] .about-panel{
+  background:rgba(220,38,38,.18);
+  border-color:rgba(248,113,113,.35);
+  color:#fecaca
+}
+[data-theme="dark"] .home-events-notice a{color:#fda4af}
+[data-theme="dark"] .lb-alert{
+  background:rgba(220,38,38,.2);
+  border-color:rgba(248,113,113,.35);
+  color:#fecaca
+}
+[data-theme="dark"] .lb-alert-hint{color:#fca5a5}
+[data-theme="dark"] .enrichment-notice{
+  background:rgba(91,163,217,.14);
+  border-color:rgba(91,163,217,.28);
+  color:var(--text)
+}
+[data-theme="dark"] .contact-input,
+[data-theme="dark"] .contact-textarea,
+[data-theme="dark"] .lb-search-input{
+  background:rgba(255,255,255,.06);
+  border-color:rgba(91,163,217,.28);
+  color:var(--text)
+}
+[data-theme="dark"] .contact-input::placeholder,
+[data-theme="dark"] .contact-textarea::placeholder,
+[data-theme="dark"] .lb-search-input::placeholder{
+  color:var(--warm-gray);
+  opacity:.85
+}
+[data-theme="dark"] .btn.secondary,
+[data-theme="dark"] .roster-btn,
+[data-theme="dark"] .tab-btn{
+  border-color:rgba(91,163,217,.28)
+}
+[data-theme="dark"] .landing-hero-bg{
+  background:radial-gradient(ellipse 80% 60% at 85% 20%,rgba(236,192,70,.08) 0%,transparent 55%),radial-gradient(ellipse 60% 50% at 10% 80%,rgba(39,115,174,.12) 0%,transparent 60%),linear-gradient(180deg,var(--cream) 0%,var(--cream) 100%)
+}
+[data-theme="dark"] .lb-table th{
+  background:rgba(255,255,255,.06);
+  color:var(--warm-gray)
+}
+[data-theme="dark"] .lb-stat-card--meta{
+  background:linear-gradient(135deg,rgba(236,192,70,.12),rgba(255,255,255,.04))
+}
+[data-theme="dark"] .event-table td{
+  border-bottom-color:rgba(91,163,217,.14)
+}
+[data-theme="dark"] .event-table-wrap,
+[data-theme="dark"] .lb-table-wrap{
+  border-color:rgba(91,163,217,.22)
+}

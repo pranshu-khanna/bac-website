@@ -825,6 +825,8 @@ async function attachLocationMedia(page, offeringId) {
     null;
 
   page.feeText = feeText || undefined;
+  page.feeCents = loc.feeCents != null ? Number(loc.feeCents) : null;
+  page.offeringId = offeringId;
   page.locationSlug = loc.locationSlug || undefined;
   page.locationName = loc.locationName || loc.schoolName || undefined;
   page.offeringKind = loc.offeringKind || undefined;
@@ -1450,6 +1452,193 @@ async function getPublicInstructor(ref) {
   };
 }
 
+/** Confirmed seats, waitlist size, and paid revenue per offering. */
+async function registrationStatsByOfferingIds(ids) {
+  const out = new Map();
+  const unique = [...new Set(ids.map(Number).filter((n) => Number.isFinite(n)))];
+  unique.forEach((id) => {
+    out.set(id, { enrolled: 0, waitlist: 0, revenueCents: 0 });
+  });
+  if (!unique.length) return out;
+
+  const regRows = await rows(
+    `SELECT offering_id AS offeringId,
+            COUNT(*) FILTER (WHERE status IN ('confirmed', 'completed'))::int AS enrolled,
+            COUNT(*) FILTER (WHERE status = 'waitlisted')::int AS waitlist
+     FROM bac_child_enr_registration
+     WHERE offering_id = ANY(?)
+     GROUP BY offering_id`,
+    [unique],
+  );
+  regRows.forEach((r) => {
+    const cur = out.get(Number(r.offeringId)) || { enrolled: 0, waitlist: 0, revenueCents: 0 };
+    cur.enrolled = Number(r.enrolled) || 0;
+    cur.waitlist = Number(r.waitlist) || 0;
+    out.set(Number(r.offeringId), cur);
+  });
+
+  const payRows = await rows(
+    `SELECT r.offering_id AS offeringId,
+            COALESCE(SUM(p.amount_cents), 0)::bigint AS revenueCents
+     FROM bac_payment p
+     JOIN bac_child_enr_registration r ON r.id = p.registration_id
+     WHERE p.status = 'paid'
+       AND r.offering_id = ANY(?)
+     GROUP BY r.offering_id`,
+    [unique],
+  );
+  payRows.forEach((r) => {
+    const cur = out.get(Number(r.offeringId)) || { enrolled: 0, waitlist: 0, revenueCents: 0 };
+    cur.revenueCents = Number(r.revenueCents) || 0;
+    out.set(Number(r.offeringId), cur);
+  });
+  return out;
+}
+
+function formatAdminLastEdited(value) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+const DASHBOARD_CHART_CATEGORIES = [
+  { id: "afterschool", label: "Afterschool", color: "#2bb673" },
+  { id: "club", label: "Club", color: "#3b82f6" },
+  { id: "online", label: "Online", color: "#7dd3fc" },
+  { id: "camp", label: "Camp", color: "#f59e0b" },
+];
+const DASHBOARD_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function emptyMonthSeries() {
+  return Object.fromEntries(DASHBOARD_CHART_CATEGORIES.map((c) => [c.id, Array(12).fill(0)]));
+}
+
+function offeringScopeSql(scope, alias = "o") {
+  if (!scope?.coachIds) return { sql: "", params: [] };
+  return {
+    sql: ` AND ${alias}.id IN (SELECT offering_id FROM enr_offering_coaches WHERE coach_id = ANY(?))`,
+    params: [scope.coachIds],
+  };
+}
+
+/** Dashboard summary tiles: active offerings, open regs, enrolled students, archived. */
+async function getAdminDashboardStats(scope = null) {
+  const counts = await getOfferingTypeCounts(scope);
+  const scopeFrag = offeringScopeSql(scope, "o");
+
+  const published = await row(
+    `SELECT COUNT(*)::int AS n
+     FROM enr_offerings o
+     WHERE o.status = 'published'${scopeFrag.sql}`,
+    scopeFrag.params,
+  );
+
+  const openRegs = await row(
+    `SELECT COUNT(*)::int AS n
+     FROM bac_child_enr_registration r
+     JOIN enr_offerings o ON o.id = r.offering_id
+     WHERE r.status = 'pending'
+       AND (o.status IS NULL OR o.status != 'archived')${scopeFrag.sql}`,
+    scopeFrag.params,
+  );
+
+  const students = await row(
+    `SELECT COUNT(DISTINCT r.child_id)::int AS n
+     FROM bac_child_enr_registration r
+     JOIN enr_offerings o ON o.id = r.offering_id
+     WHERE r.status IN ('confirmed', 'completed')
+       AND (o.status IS NULL OR o.status != 'archived')${scopeFrag.sql}`,
+    scopeFrag.params,
+  );
+
+  return [
+    {
+      id: "active",
+      label: "Active Enrichments",
+      value: Number(published?.n) || 0,
+      icon: "grid",
+      trend: { dir: "up", pct: "—", note: "Published offerings" },
+    },
+    {
+      id: "registrations",
+      label: "Open Registrations",
+      value: Number(openRegs?.n) || 0,
+      icon: "user",
+      trend: { dir: "up", pct: "—", note: "Pending checkouts" },
+    },
+    {
+      id: "students",
+      label: "Students Enrolled",
+      value: Number(students?.n) || 0,
+      icon: "users",
+      trend: { dir: "up", pct: "—", note: "Confirmed across programs" },
+    },
+    {
+      id: "archived",
+      label: "Archived Offerings",
+      value: Number(counts.archived) || 0,
+      icon: "box",
+      trend: { dir: "down", pct: "—", note: "Past offerings, restorable" },
+    },
+  ];
+}
+
+/** Monthly enrollment counts by offering kind (confirmed/completed). */
+async function getAdminEnrollmentsByMonth(scope = null, year = new Date().getFullYear()) {
+  const series = emptyMonthSeries();
+  const scopeFrag = offeringScopeSql(scope, "o");
+  const y = Number(year) || new Date().getFullYear();
+  const data = await rows(
+    `SELECT o.kind AS kind,
+            EXTRACT(MONTH FROM COALESCE(r.confirmed_at, r.registered_at))::int AS month,
+            COUNT(*)::int AS n
+     FROM bac_child_enr_registration r
+     JOIN enr_offerings o ON o.id = r.offering_id
+     WHERE r.status IN ('confirmed', 'completed')
+       AND EXTRACT(YEAR FROM COALESCE(r.confirmed_at, r.registered_at))::int = ?
+       ${scopeFrag.sql}
+     GROUP BY o.kind, month`,
+    [y, ...scopeFrag.params],
+  );
+  data.forEach((r) => {
+    const m = Number(r.month) - 1;
+    if (m < 0 || m > 11 || !series[r.kind]) return;
+    series[r.kind][m] = Number(r.n) || 0;
+  });
+  return { categories: DASHBOARD_CHART_CATEGORIES, months: DASHBOARD_MONTHS, series };
+}
+
+/** Monthly paid revenue ($) by offering kind. */
+async function getAdminPaymentsByMonth(scope = null, year = new Date().getFullYear()) {
+  const series = emptyMonthSeries();
+  const scopeFrag = offeringScopeSql(scope, "o");
+  const y = Number(year) || new Date().getFullYear();
+  const data = await rows(
+    `SELECT o.kind AS kind,
+            EXTRACT(MONTH FROM COALESCE(p.paid_at, p.created_at))::int AS month,
+            COALESCE(SUM(p.amount_cents), 0)::bigint AS cents
+     FROM bac_payment p
+     JOIN bac_child_enr_registration r ON r.id = p.registration_id
+     JOIN enr_offerings o ON o.id = r.offering_id
+     WHERE p.status = 'paid'
+       AND EXTRACT(YEAR FROM COALESCE(p.paid_at, p.created_at))::int = ?
+       ${scopeFrag.sql}
+     GROUP BY o.kind, month`,
+    [y, ...scopeFrag.params],
+  );
+  data.forEach((r) => {
+    const m = Number(r.month) - 1;
+    if (m < 0 || m > 11 || !series[r.kind]) return;
+    series[r.kind][m] = Math.round((Number(r.cents) || 0) / 100);
+  });
+  return { categories: DASHBOARD_CHART_CATEGORIES, months: DASHBOARD_MONTHS, series };
+}
+
 async function listAdminOfferings(filters = {}, scope = null) {
   const type = String(filters.type || "all");
   const status = String(filters.status || "all");
@@ -1522,11 +1711,15 @@ async function listAdminOfferings(filters = {}, scope = null) {
     ORDER BY ${orderBy}
   `;
 
-  let list = (await rows(sql, params)).map((o) => {
+  const rawList = await rows(sql, params);
+  const stats = await registrationStatsByOfferingIds(rawList.map((o) => o.id));
+
+  let list = rawList.map((o) => {
     const meta = ADMIN_KIND_THEME[o.kind] || ADMIN_KIND_THEME.afterschool;
     const location = [o.locationName, o.locationCity].filter(Boolean).join(" · ") || "—";
     const schedulePrimary = o.whenText || o.scheduleLine || o.termLabel || "Schedule TBD";
     const scheduleSecondary = o.termLabel && o.termLabel !== o.whenText ? o.termLabel : o.sessionLabel || "";
+    const st = stats.get(Number(o.id)) || { enrolled: 0, waitlist: 0, revenueCents: 0 };
     return {
       id: o.id,
       slug: o.slug,
@@ -1540,7 +1733,7 @@ async function listAdminOfferings(filters = {}, scope = null) {
       subTypeLabel: o.eventTypeLabel || "",
       schedulePrimary,
       scheduleSecondary,
-      enrolled: 0,
+      enrolled: st.enrolled,
       capacity: 0,
       priceCents: o.feeCents != null ? Number(o.feeCents) : 0,
       status: o.status || "published",
@@ -1653,7 +1846,7 @@ async function listArchivedOfferings(filters = {}) {
       ? `lower(o.title)`
       : `COALESCE(o.updated_at, o.created_at) DESC NULLS LAST, lower(o.title)`;
 
-  let list = (await rows(
+  const archivedRaw = await rows(
     `SELECT
        o.id,
        o.slug,
@@ -1672,9 +1865,12 @@ async function listArchivedOfferings(filters = {}) {
      WHERE ${where.join(" AND ")}
      ORDER BY ${orderBy}`,
     params,
-  )).map((o) => {
+  );
+  const archivedStats = await registrationStatsByOfferingIds(archivedRaw.map((o) => o.id));
+  let list = archivedRaw.map((o) => {
     const meta = ADMIN_KIND_THEME[o.kind] || ADMIN_KIND_THEME.afterschool;
-    const archivedRaw = o.updatedAt || "";
+    const archivedRawAt = o.updatedAt || "";
+    const st = archivedStats.get(Number(o.id)) || { enrolled: 0, waitlist: 0, revenueCents: 0 };
     return {
       id: o.id,
       slug: o.slug,
@@ -1683,10 +1879,10 @@ async function listArchivedOfferings(filters = {}) {
       type: o.kind,
       typeLabel: meta.label,
       ran: o.whenText || o.scheduleLine || o.termLabel || "—",
-      archivedOn: formatArchivedOn(archivedRaw),
-      year: String(archivedRaw).slice(0, 4),
-      enrolled: 0,
-      revenueCents: 0,
+      archivedOn: formatArchivedOn(archivedRawAt),
+      year: String(archivedRawAt).slice(0, 4),
+      enrolled: st.enrolled,
+      revenueCents: st.revenueCents,
       theme: meta.theme,
       piece: meta.piece,
       publicHref: `/enrichment/${o.slug}`,
@@ -2609,6 +2805,9 @@ async function getAdminOfferingById(id) {
     [offeringId],
   )).map((g) => g.grade_label);
 
+  const regMap = await registrationStatsByOfferingIds([offeringId]);
+  const reg = regMap.get(offeringId) || { enrolled: 0, waitlist: 0, revenueCents: 0 };
+
   return {
     id: o.id,
     type: o.kind,
@@ -2670,7 +2869,10 @@ async function getAdminOfferingById(id) {
     publicHref: `/enrichment/${page?.slug || o.slug}`,
     theme: meta.theme,
     piece: meta.piece,
-    enrolled: 0,
+    enrolled: reg.enrolled,
+    waitlist: reg.waitlist,
+    revenueCents: reg.revenueCents,
+    lastEdited: formatAdminLastEdited(o.updated_at),
     term: o.term_label || "",
   };
 }
@@ -2708,6 +2910,9 @@ module.exports = {
   getEnrichmentPage,
   getEnrichmentCalendar,
   getOfferingTypeCounts,
+  getAdminDashboardStats,
+  getAdminEnrollmentsByMonth,
+  getAdminPaymentsByMonth,
   listAdminOfferings,
   listArchivedOfferings,
   listAdminCoaches,

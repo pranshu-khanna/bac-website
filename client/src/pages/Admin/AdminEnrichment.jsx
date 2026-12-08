@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import ThemeToggle from "../../components/ThemeToggle/ThemeToggle";
+import NotificationFeed from "../../components/NotificationFeed/NotificationFeed";
 import { isEnrichmentAdmin } from "./adminAccess";
 import { fetchEnrichmentAccess, fetchEnrichmentDashboard, fetchNavCounts } from "./enrichmentAdminApi";
 import AdminEnrichmentAll from "./AdminEnrichmentAll";
@@ -212,6 +214,7 @@ export default function AdminEnrichment() {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const userMenuRef = useRef(null);
 
   // Close the user menu on an outside click or Escape.
@@ -442,22 +445,25 @@ export default function AdminEnrichment() {
             <input type="search" placeholder="Search enrichments, students..." />
           </label>
           <div className="enr-adm-top-actions">
-            <button type="button" className="enr-adm-icon-btn" aria-label="Language">
-              🌐
-            </button>
-            <button type="button" className="enr-adm-icon-btn" aria-label="Messages">
-              ✉
-            </button>
-            <button type="button" className="enr-adm-icon-btn" aria-label="Notifications">
-              🔔
-            </button>
+            <ThemeToggle className="enr-adm-icon-btn enr-adm-theme-toggle" />
+            <NotificationFeed
+              buttonClassName="enr-adm-icon-btn"
+              open={notifOpen}
+              onOpenChange={(next) => {
+                setNotifOpen(next);
+                if (next) setUserMenuOpen(false);
+              }}
+            />
             <div className="enr-adm-user-wrap" ref={userMenuRef}>
               <button
                 type="button"
                 className="enr-adm-user"
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen}
-                onClick={() => setUserMenuOpen((open) => !open)}
+                onClick={() => {
+                  setUserMenuOpen((open) => !open);
+                  setNotifOpen(false);
+                }}
               >
                 <span className="enr-adm-avatar">{initials(user)}</span>
                 <span className="enr-adm-user-text">

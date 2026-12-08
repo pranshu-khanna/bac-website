@@ -9,6 +9,8 @@ const loginRoutes = require("./loginRoutes");
 const enrichmentRoutes = require("./enrichmentRoutes");
 const resultsRoutes = require("./resultsRoutes");
 const faqRoutes = require("./faqRoutes");
+const familyRoutes = require("./familyRoutes");
+const checkoutRoutes = require("./checkoutRoutes");
 
 const router = express.Router();
 
@@ -22,6 +24,8 @@ router.use("/login", loginRoutes);
 router.use("/enrichment", enrichmentRoutes);
 router.use("/results", resultsRoutes);
 router.use("/faq", faqRoutes);
+router.use("/family", familyRoutes);
+router.use("/checkout", checkoutRoutes);
 
 router.get("/health", (_req, res) => {
   res.json({ ok: true });

@@ -40,6 +40,8 @@ const NO_ID_TABLES = new Set([
   "password_resets",
   "enr_settings",
   "enr_admin_setting",
+  "leaderboard_snapshot",
+  "leaderboard_names",
 ]);
 
 /**

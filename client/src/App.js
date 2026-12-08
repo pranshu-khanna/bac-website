@@ -8,6 +8,8 @@ import EnrichmentHome from "./pages/Enrichment/EnrichmentHome";
 import EnrichmentLaunch from "./pages/Enrichment/EnrichmentLaunch";
 import EnrichmentPage from "./pages/Enrichment/EnrichmentPage";
 import CoachProfile from "./pages/Enrichment/CoachProfile";
+import AccountDashboard from "./pages/Account/AccountDashboard";
+import AccountMyAccount from "./pages/Account/AccountMyAccount";
 import AdminHome from "./pages/Admin/AdminHome";
 import AdminEnrichment from "./pages/Admin/AdminEnrichment";
 import AdminTournament from "./pages/Admin/AdminTournament";
@@ -38,6 +40,8 @@ export default function App() {
         {/* Standalone pages (not in primary nav) */}
         <Route path="events" element={<Events />} />
         <Route path="login" element={<Login />} />
+        <Route path="account" element={<AccountDashboard />} />
+        <Route path="account/me" element={<AccountMyAccount />} />
         <Route
           path="admin"
           element={
