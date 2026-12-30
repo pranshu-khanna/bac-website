@@ -1130,10 +1130,10 @@ body.enr-adm-col-resizing * {
   height: 1.35rem;
 }
 
-.enr-adm-enr-cell strong {
+.enr-adm-enr-cell .enr-adm-enr-title {
   display: block;
   font-size: 0.92rem;
-  font-weight: 750;
+  font-weight: 400;
   line-height: 1.25;
 }
 
@@ -1362,6 +1362,7 @@ body.enr-adm-col-resizing * {
 .enr-adm-list-card-body h3 {
   margin: 0.45rem 0 0.35rem;
   font-size: 0.98rem;
+  font-weight: 400;
 }
 
 .enr-adm-list-card-body p {
@@ -1937,6 +1938,20 @@ body.enr-adm-col-resizing * {
 [data-theme="dark"] .enr-adm-cover-drop--active.is-over,
 [data-theme="dark"] .enr-adm-cover-drop--active:focus-visible {
   background: rgba(20, 184, 166, 0.16);
+}
+
+.enr-adm-early-bird {
+  margin: 0.15rem 0 0.4rem;
+}
+
+.enr-adm-early-bird .enr-adm-type-tabs {
+  margin-top: 0.35rem;
+}
+
+.enr-adm-early-bird-preview {
+  margin: -0.35rem 0 0.85rem;
+  font-size: 0.84rem;
+  color: var(--enr-adm-muted);
 }
 
 .enr-adm-field-row {
@@ -3703,4 +3718,106 @@ img.enr-adm-inst-avatar {
 .enr-adm-user-menu-item:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.enr-adm-table--registrations {
+  min-width: 860px;
+}
+
+.enr-adm-reg-sub {
+  margin-top: 0.2rem;
+  color: var(--enr-adm-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.enr-adm-reg-txn {
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+  max-width: 14rem;
+}
+
+.enr-adm-reg-error {
+  margin: 0 0 0.75rem;
+  color: #b42318;
+  font-size: 0.88rem;
+}
+
+.enr-adm-reg-add {
+  max-width: 36rem;
+}
+
+.enr-adm-reg-matches {
+  list-style: none;
+  margin: -0.35rem 0 0.9rem;
+  padding: 0;
+  border: 1px solid var(--enr-adm-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--enr-adm-card);
+}
+
+.enr-adm-reg-matches button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--enr-adm-line);
+  background: transparent;
+  color: var(--enr-adm-ink);
+  padding: 0.65rem 0.8rem;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.enr-adm-reg-matches li:last-child button {
+  border-bottom: 0;
+}
+
+.enr-adm-reg-matches button:hover {
+  background: var(--enr-adm-soft);
+}
+
+.enr-adm-reg-matches span {
+  color: var(--enr-adm-muted);
+  font-size: 0.8rem;
+}
+
+.enr-adm-reg-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+}
+
+.enr-adm-reg-message {
+  margin: 0.75rem 0 0;
+  font-size: 0.88rem;
+  color: var(--enr-adm-ink);
+}
+
+.enr-adm-reg-payment {
+  margin: 0.25rem 0 0.9rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--enr-adm-line);
+}
+
+.enr-adm-reg-payment h3 {
+  margin: 0.75rem 0 0.75rem;
+}
+
+.enr-adm-form-main--solo .enr-adm-list-footer {
+  margin-bottom: 0.5rem;
+}
+
+[data-theme="dark"] .enr-adm-reg-error {
+  color: #fda29b;
+}
+
+[data-theme="dark"] .enr-adm-reg-matches button:hover {
+  background: rgba(255, 255, 255, 0.08);
 }

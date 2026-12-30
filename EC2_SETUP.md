@@ -308,6 +308,8 @@ Tables: `users`, `sessions`, `password_resets`, `oauth_states`.
 
 ## 11) Ongoing deploy (code update from GitHub)
 
+### Manual deploy (on EC2)
+
 ```bash
 source ~/.nvm/nvm.sh
 cd /home/ec2-user/bac-website
@@ -326,7 +328,71 @@ pm2 save
 curl -s http://127.0.0.1:5001/ | grep -o 'assets/index[^"]*' | head -3
 ```
 
-`.env` and SQLite stay on the server (gitignored / outside pull).
+`.env`, Secrets Manager values, and local data stay on the server (gitignored / outside pull).
+
+### Auto-deploy (GitHub Actions → SSH)
+
+Workflow: [`.github/workflows/deploy-ec2.yml`](.github/workflows/deploy-ec2.yml).  
+On every push to `main` (or **Actions → Deploy to EC2 → Run workflow**), GitHub SSHes into EC2 and runs the same install/build/`pm2 restart` steps as above.
+
+#### One-time EC2 prep
+
+1. **SSH access for Actions** — prefer a deploy-only keypair. On your Mac:
+
+   ```bash
+   ssh-keygen -t ed25519 -f bac-deploy -C "github-actions-deploy" -N ""
+   ```
+
+   Append the public key on EC2:
+
+   ```bash
+   # on EC2
+   mkdir -p ~/.ssh && chmod 700 ~/.ssh
+   echo "PASTE_bac-deploy.pub_CONTENTS" >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+   ```
+
+   Put the **private** key contents (`bac-deploy`, not `.pub`) in the GitHub secret `EC2_SSH_KEY`.
+
+2. **Non-interactive `git fetch`** — the clone at `/home/ec2-user/bac-website` must pull `origin/main` without prompts. Typical options:
+   - HTTPS remote + a GitHub PAT stored in a credential helper / netrc for `ec2-user`, or
+   - SSH remote + a read-only deploy key added to the GitHub repo and to `~/.ssh` on EC2.
+
+   Smoke test from an interactive SSH session:
+
+   ```bash
+   cd /home/ec2-user/bac-website
+   git fetch origin
+   git rev-parse origin/main
+   ```
+
+3. **nvm + pm2 in non-login SSH** — the workflow runs `source ~/.nvm/nvm.sh` before `npm` / `pm2`. Confirm:
+
+   ```bash
+   ssh ec2-user@EC2_HOST 'source ~/.nvm/nvm.sh && node -v && pm2 -v'
+   ```
+
+4. **Security group** — inbound SSH (22) must allow GitHub Actions runners (or temporarily your office IP while testing; for production prefer a bastion / fixed deploy host if you need a tight allow-list). Actions egress IPs change, so a deploy-only key is the main control.
+
+#### GitHub repository secrets
+
+Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Example / notes |
+|--------|-----------------|
+| `EC2_HOST` | Public IPv4 or DNS of the instance |
+| `EC2_USER` | `ec2-user` |
+| `EC2_SSH_KEY` | Full PEM / OpenSSH private key (including `BEGIN` / `END` lines) |
+| `VITE_PAYPAL_CLIENT_ID` | Public PayPal Client ID; written to `client/.env.production` on the box before `npm run build` |
+
+Do **not** put `PAYPAL_CLIENT_SECRET` or other API secrets in GitHub Actions — keep those in AWS Secrets Manager / `server/api/.env` on EC2.
+
+#### Verify
+
+1. Push to `main` (or run the workflow manually).
+2. Actions → **Deploy to EC2** is green.
+3. On EC2: `cd /home/ec2-user/bac-website && git log -1 --oneline` matches GitHub.
+4. Hard-refresh the site.
 
 ---
 

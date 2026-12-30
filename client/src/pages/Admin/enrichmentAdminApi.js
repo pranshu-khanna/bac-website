@@ -405,6 +405,28 @@ export async function fetchEnrichmentById(id) {
   return data;
 }
 
+export async function fetchOfferingRegistrations(id) {
+  const { data } = await api.get(`/enrichment/admin/offerings/${id}/registrations`);
+  return data;
+}
+
+export async function searchRegistrationParents(q) {
+  const { data } = await api.get("/enrichment/admin/registrations/parents", { params: { q } });
+  return data;
+}
+
+export async function fetchRegistrationParentChildren(parentId, offeringId) {
+  const { data } = await api.get(`/enrichment/admin/registrations/parents/${parentId}/children`, {
+    params: { offeringId },
+  });
+  return data;
+}
+
+export async function createOfferingRegistration(offeringId, payload) {
+  const { data } = await api.post(`/enrichment/admin/offerings/${offeringId}/registrations`, payload);
+  return data;
+}
+
 /** What the signed-in user may do in the portal: { role: "admin" | "coach" }; rejects (403) if no access. */
 export async function fetchEnrichmentAccess() {
   const { data } = await api.get("/enrichment/admin/access");

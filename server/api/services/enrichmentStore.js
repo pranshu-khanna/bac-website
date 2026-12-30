@@ -8,6 +8,7 @@ const staticHome = require("../data/enrichmentData");
 const { resolveSchoolImageUrl } = require("./localS3");
 const { resolveAssetUrl, isValidCoverKey, isValidCoachPhotoKey } = require("./assetStorage");
 const { uniqueCoachSlug } = require("./coachSlug");
+const { parseEarlyBird, earlyBirdState, earlyBirdFeeText } = require("./earlyBird");
 
 const SECTION_JS_KEY = {
   classes: "classes",
@@ -805,6 +806,8 @@ async function attachLocationMedia(page, offeringId) {
   if (!offeringId) return page;
   const loc = await row(
     `SELECT o.kind AS offeringKind, o.fee_text AS feeText, o.fee_cents AS feeCents,
+            o.early_bird_mode AS earlyBirdMode, o.early_bird_cents AS earlyBirdCents,
+            o.early_bird_until AS earlyBirdUntil,
             o.cover_image_key AS coverImageKey, o.where_text AS whereText,
             o.register_with_school AS registerWithSchool,
             o.registration_details AS registrationDetails,
@@ -818,14 +821,24 @@ async function attachLocationMedia(page, offeringId) {
   );
   if (!loc) return page;
 
+  const bird = earlyBirdState({
+    feeCents: loc.feeCents,
+    earlyBirdMode: loc.earlyBirdMode,
+    earlyBirdCents: loc.earlyBirdCents,
+    earlyBirdUntil: loc.earlyBirdUntil,
+  });
   const feeText =
+    earlyBirdFeeText(bird) ||
     loc.feeText ||
     (loc.feeCents != null ? `$${Number(loc.feeCents) / 100}` : null) ||
     page.highlight?.cost ||
     null;
 
   page.feeText = feeText || undefined;
-  page.feeCents = loc.feeCents != null ? Number(loc.feeCents) : null;
+  // Charge amount: early-bird price while the offer is open, otherwise the regular fee.
+  page.feeCents = bird.chargeCents;
+  page.regularFeeCents = bird.regularCents;
+  page.earlyBirdActive = bird.active;
   page.offeringId = offeringId;
   page.locationSlug = loc.locationSlug || undefined;
   page.locationName = loc.locationName || loc.schoolName || undefined;
@@ -2258,6 +2271,9 @@ async function saveAdminOffering(payload = {}, { publish = false } = {}) {
     payload.priceCents == null || payload.priceCents === ""
       ? null
       : Number(payload.priceCents);
+  // Only rewrite early-bird settings when the form sent them, so a partial save cannot clear them.
+  const earlyBird =
+    payload.earlyBirdMode !== undefined ? parseEarlyBird(payload, feeCents) : null;
   const gradeList = normalizeGrades(payload.grades);
   const grades = gradeList.length ? gradeList.join(", ") : null;
   const ctaLabel = String(payload.ctaLabel || "Register").trim() || "Register";
@@ -2497,6 +2513,14 @@ async function saveAdminOffering(payload = {}, { publish = false } = {}) {
         durationHours,
         offeringId,
       );
+    }
+
+    if (earlyBird) {
+      await db.prepare(
+        `UPDATE enr_offerings SET
+           early_bird_mode = ?, early_bird_cents = ?, early_bird_until = ?
+         WHERE id = ?`,
+      ).run(earlyBird.mode, earlyBird.cents, earlyBird.until, offeringId);
     }
 
     // Camp only: season (spring | summer | fall | winter), anything else clears it.
@@ -2833,7 +2857,9 @@ async function getAdminOfferingById(id) {
     locationFull,
     locationId: o.location_id || null,
     priceCents: o.fee_cents != null ? Number(o.fee_cents) : 0,
-    earlyBirdCents: null,
+    earlyBirdMode: o.early_bird_mode === "manual" ? "manual" : "none",
+    earlyBirdCents: o.early_bird_cents != null ? Number(o.early_bird_cents) : null,
+    earlyBirdUntil: o.early_bird_until || "",
     campSeason: o.camp_season || "",
     durationHours: o.duration_hours != null ? String(o.duration_hours) : "",
     promoteOnHome: Number(o.promote_on_home) === 1,

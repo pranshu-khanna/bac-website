@@ -41,6 +41,21 @@ const {
   getAssetStoreSettings,
   setAssetStoreBucketRoot,
 } = require("../services/enrichmentAdminSettings");
+const {
+  listOfferingRegistrations,
+  searchRegistrationParents,
+  listChildrenForParentAccount,
+  addManualRegistration,
+} = require("../services/adminRegistrations");
+
+async function assertProgramAccess(req, offeringId) {
+  const scope = coachScope(req);
+  if (scope && !(await isAssignedProgram(offeringId, scope.coachIds))) {
+    const err = new Error("You are not assigned to this program.");
+    err.status = 403;
+    throw err;
+  }
+}
 
 exports.getEnrichment = async (_req, res) => {
   try {
@@ -490,5 +505,50 @@ exports.putAssetStoreSettings = async (req, res) => {
   } catch (err) {
     console.error("putAssetStoreSettings failed:", err);
     res.status(err.status || 500).json({ error: err.message || "Could not save asset store settings" });
+  }
+};
+
+exports.listAdminOfferingRegistrations = async (req, res) => {
+  try {
+    await assertProgramAccess(req, req.params.id);
+    return res.json(await listOfferingRegistrations(req.params.id));
+  } catch (err) {
+    console.error("listAdminOfferingRegistrations failed:", err);
+    return res.status(err.status || 500).json({ error: err.message || "Could not load registrations" });
+  }
+};
+
+exports.searchAdminRegistrationParents = async (req, res) => {
+  try {
+    return res.json(await searchRegistrationParents(req.query.q));
+  } catch (err) {
+    console.error("searchAdminRegistrationParents failed:", err);
+    return res.status(err.status || 500).json({ error: err.message || "Could not search parents" });
+  }
+};
+
+exports.listAdminRegistrationParentChildren = async (req, res) => {
+  try {
+    if (!req.query.offeringId) {
+      return res.status(400).json({ error: "offeringId is required." });
+    }
+    await assertProgramAccess(req, req.query.offeringId);
+    return res.json(
+      await listChildrenForParentAccount(req.params.parentId, req.query.offeringId),
+    );
+  } catch (err) {
+    console.error("listAdminRegistrationParentChildren failed:", err);
+    return res.status(err.status || 500).json({ error: err.message || "Could not load children" });
+  }
+};
+
+exports.createAdminOfferingRegistration = async (req, res) => {
+  try {
+    await assertProgramAccess(req, req.params.id);
+    const result = await addManualRegistration(req.params.id, req.body || {});
+    return res.status(201).json(result);
+  } catch (err) {
+    console.error("createAdminOfferingRegistration failed:", err);
+    return res.status(err.status || 500).json({ error: err.message || "Could not add registration" });
   }
 };

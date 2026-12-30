@@ -4,11 +4,14 @@ const {
   primaryParentIdForUserChild,
 } = require("./familyService");
 const paypal = require("./paypal");
+const { earlyBirdState } = require("./earlyBird");
 
 async function getPublishedOffering(offeringId) {
   return getDb()
     .prepare(
       `SELECT id, title, fee_cents AS "feeCents", fee_text AS "feeText",
+              early_bird_mode AS "earlyBirdMode", early_bird_cents AS "earlyBirdCents",
+              early_bird_until AS "earlyBirdUntil",
               register_with_school AS "registerWithSchool", status
        FROM enr_offerings WHERE id = ?`,
     )
@@ -55,7 +58,13 @@ async function createRegistration(user, { offeringId, childId }) {
     throw err;
   }
 
-  const feeCents = Number(offering.feeCents);
+  const regularCents = Number(offering.feeCents);
+  if (!Number.isFinite(regularCents) || regularCents < 0) {
+    const err = new Error("Invalid program fee.");
+    err.status = 400;
+    throw err;
+  }
+  const feeCents = earlyBirdState(offering).chargeCents;
   if (!Number.isFinite(feeCents) || feeCents < 0) {
     const err = new Error("Invalid program fee.");
     err.status = 400;

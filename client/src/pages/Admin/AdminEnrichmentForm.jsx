@@ -14,6 +14,7 @@ import GradeMultiSelect, { selectedGrades } from "./GradeMultiSelect";
 import SkillLevelMultiSelect from "./SkillLevelMultiSelect";
 import CoverImageUpload from "./CoverImageUpload";
 import BusyOverlay from "./BusyOverlay";
+import AdminRegistrationPanel from "./AdminRegistrationPanel";
 
 const DAYS = [
   { id: 1, label: "Mon" },
@@ -50,7 +51,9 @@ const EMPTY = {
   locationFull: "",
   locationId: null,
   priceCents: 0,
+  earlyBirdMode: "none",
   earlyBirdCents: null,
+  earlyBirdUntil: "",
   registerWithSchool: false,
   registrationDetails: "",
   capacity: 20,
@@ -264,6 +267,16 @@ export default function AdminEnrichmentForm({
       setMessage(`Page slug: ${slugError}`);
       return;
     }
+    if (form.earlyBirdMode === "manual") {
+      if (form.earlyBirdCents == null || form.earlyBirdCents === "") {
+        setMessage("Enter an early-bird price, or set Early-bird price to None.");
+        return;
+      }
+      if (!form.earlyBirdUntil) {
+        setMessage("Choose the date the early-bird price is available through.");
+        return;
+      }
+    }
     setBusyLabel(
       mode === "edit" ? "Saving changes…" : asPublish ? "Publishing…" : "Saving draft…",
     );
@@ -308,6 +321,12 @@ export default function AdminEnrichmentForm({
     }
   };
 
+  const showRegistrationTab = mode === "edit" && form.status === "published";
+
+  useEffect(() => {
+    if (formTab === "registration" && !showRegistrationTab) setFormTab("basic");
+  }, [formTab, showRegistrationTab]);
+
   if (loading || !options) {
     return <p className="enr-adm-loading">Loading form…</p>;
   }
@@ -349,7 +368,9 @@ export default function AdminEnrichmentForm({
           </h1>
           <p>
             {isEdit
-              ? `Update this ${typeLabel.toLowerCase()} offering — Basic Info and Page tabs are prefilled from the database.`
+              ? showRegistrationTab
+                ? `Update this ${typeLabel.toLowerCase()} offering — Basic Info, Page, and Registration.`
+                : `Update this ${typeLabel.toLowerCase()} offering — Basic Info and Page tabs are prefilled from the database.`
               : `New ${typeLabel.toLowerCase()} offering — fill Basic Info, then the public Page tab.`}
           </p>
         </div>
@@ -397,6 +418,17 @@ export default function AdminEnrichmentForm({
         >
           Page
         </button>
+        {showRegistrationTab ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={formTab === "registration"}
+            className={`enr-adm-form-tab${formTab === "registration" ? " is-active" : ""}`}
+            onClick={() => setFormTab("registration")}
+          >
+            Registration
+          </button>
+        ) : null}
       </div>
 
       <div className="enr-adm-form-layout">
@@ -603,15 +635,47 @@ export default function AdminEnrichmentForm({
                   onChange={(cents) => setField("priceCents", cents)}
                 />
               </label>
-              <label className="enr-adm-field">
-                <span>Early-bird price</span>
-                <PriceInput
-                  cents={form.earlyBirdCents}
-                  placeholder="$ —"
-                  emptyCents={null}
-                  onChange={(cents) => setField("earlyBirdCents", cents)}
-                />
-              </label>
+            </div>
+            <div className="enr-adm-early-bird">
+              <span className="enr-adm-field-label">Early-bird price</span>
+              <div className="enr-adm-type-tabs" role="group" aria-label="Early-bird pricing">
+                {[
+                  { id: "none", label: "None" },
+                  { id: "manual", label: "Set price" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`enr-adm-type-tab${form.earlyBirdMode === opt.id ? " is-active" : ""}`}
+                    onClick={() => setField("earlyBirdMode", opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {form.earlyBirdMode === "manual" ? (
+                <div className="enr-adm-field-row">
+                  <label className="enr-adm-field">
+                    <span>Early-bird price</span>
+                    <PriceInput
+                      cents={form.earlyBirdCents}
+                      placeholder="$ —"
+                      emptyCents={null}
+                      onChange={(cents) => setField("earlyBirdCents", cents)}
+                    />
+                  </label>
+                  <label className="enr-adm-field">
+                    <span>Available through</span>
+                    <input
+                      type="date"
+                      required
+                      value={form.earlyBirdUntil || ""}
+                      onChange={(e) => setField("earlyBirdUntil", e.target.value)}
+                    />
+                    <em>Required. The early-bird price applies through this date.</em>
+                  </label>
+                </div>
+              ) : null}
             </div>
             <div className="enr-adm-grade">
               <span className="enr-adm-field-label">Grade</span>
@@ -804,6 +868,10 @@ export default function AdminEnrichmentForm({
             />
           </section>
         </div>
+        ) : null}
+
+        {formTab === "registration" && showRegistrationTab ? (
+          <AdminRegistrationPanel offeringId={savedId ?? enrichmentId} />
         ) : null}
 
         {formTab === "basic" ? (

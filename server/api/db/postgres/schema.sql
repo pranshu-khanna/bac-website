@@ -271,6 +271,10 @@ CREATE TABLE IF NOT EXISTS enr_offerings (
   detail_text          TEXT,                             -- Extra highlight.detail line
   fee_text             TEXT,                             -- Display fee ("$277", "$15 drop-in", …)
   fee_cents            INTEGER,                          -- Optional numeric fee in cents
+  early_bird_mode      TEXT
+                       CHECK (early_bird_mode IS NULL OR early_bird_mode IN ('manual')), -- Early-bird: fixed price
+  early_bird_cents     INTEGER,                          -- Early-bird: fixed price in cents (mode=manual)
+  early_bird_until     DATE,                             -- Early-bird: last day the price applies (Pacific), required for mode=manual
   room                 TEXT,                             -- Room / meeting place at venue
   grades_text          TEXT,                             -- Display grades string or JSON array serialized
   rating_bucket        TEXT,                             -- Calendar filter bucket (All levels, Beginner, …)

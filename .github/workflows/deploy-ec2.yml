@@ -1,0 +1,52 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          command_timeout: 25m
+          envs: VITE_PAYPAL_CLIENT_ID
+          script: |
+            set -euo pipefail
+            export NVM_DIR="$HOME/.nvm"
+            # shellcheck disable=SC1091
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            hash -r
+
+            cd /home/ec2-user/bac-website
+
+            git fetch origin
+            git reset --hard origin/main
+
+            if [ -n "${VITE_PAYPAL_CLIENT_ID:-}" ]; then
+              printf 'VITE_PAYPAL_CLIENT_ID=%s\n' "$VITE_PAYPAL_CLIENT_ID" > client/.env.production
+            fi
+
+            rm -rf client/dist
+            npm run install:all
+            npm run build
+
+            cd server/api
+            pm2 restart bac-api --update-env
+            pm2 save
+
+            echo "Deployed $(git -C /home/ec2-user/bac-website rev-parse --short HEAD)"
+        env:
+          VITE_PAYPAL_CLIENT_ID: ${{ secrets.VITE_PAYPAL_CLIENT_ID }}

@@ -323,7 +323,7 @@ export default function AdminEnrichmentAll({
                           <ChessPiece type={row.piece} />
                         </span>
                         <span>
-                          <strong>{row.title}</strong>
+                          <span className="enr-adm-enr-title">{row.title}</span>
                           <small>
                             {row.location}
                             {row.grades ? ` · ${row.grades}` : ""}

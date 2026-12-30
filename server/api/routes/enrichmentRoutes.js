@@ -36,6 +36,10 @@ const {
   updateAdminLocation,
   createAdminLocation,
   searchEnrichment,
+  listAdminOfferingRegistrations,
+  searchAdminRegistrationParents,
+  listAdminRegistrationParentChildren,
+  createAdminOfferingRegistration,
 } = require("../controllers/enrichmentController");
 const { requireEnrichmentAdmin } = require("../middleware/requireEnrichmentAdmin");
 const { requireEnrichmentAccess } = require("../middleware/requireEnrichmentAccess");
@@ -67,7 +71,23 @@ router.post(
   uploadCoachPhoto,
 );
 router.get("/coaches/:ref", getPublicInstructor);
+router.get("/admin/registrations/parents", requireEnrichmentAccess, searchAdminRegistrationParents);
+router.get(
+  "/admin/registrations/parents/:parentId/children",
+  requireEnrichmentAccess,
+  listAdminRegistrationParentChildren,
+);
 router.get("/admin/offerings/:id", requireEnrichmentAccess, getAdminOffering); // admin or coach (assigned only)
+router.get(
+  "/admin/offerings/:id/registrations",
+  requireEnrichmentAccess,
+  listAdminOfferingRegistrations,
+);
+router.post(
+  "/admin/offerings/:id/registrations",
+  requireEnrichmentAccess,
+  createAdminOfferingRegistration,
+);
 router.post("/admin/offerings/draft", requireEnrichmentAdmin, saveEnrichmentDraft);
 router.post("/admin/offerings/publish", requireEnrichmentAdmin, publishEnrichment);
 router.put("/admin/offerings/:id", requireEnrichmentAccess, updateEnrichment); // admin or coach (assigned, content only)
