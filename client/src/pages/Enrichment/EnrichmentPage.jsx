@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
+import QRCode from "qrcode";
 import api from "../../axios";
 import { useAuth } from "../../context/AuthContext";
 import PageFrame from "../../components/PageFrame/PageFrame";
@@ -135,6 +136,43 @@ function ContentSection({ section }) {
   );
 }
 
+function ProgramQrCode({ slug, path }) {
+  const [src, setSrc] = useState("");
+
+  useEffect(() => {
+    const code = String(slug || "").trim();
+    if (!code) {
+      setSrc("");
+      return undefined;
+    }
+    const pagePath = path && path.startsWith("/") ? path : `/enrichment/${code}`;
+    const pageUrl = `${window.location.origin}${pagePath}`;
+    let cancelled = false;
+    QRCode.toDataURL(pageUrl, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 168,
+      color: { dark: "#111111", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (!cancelled) setSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setSrc("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, path]);
+
+  if (!src) return null;
+  return (
+    <figure className="enr-program-qr">
+      <img src={src} alt={`QR code for ${slug}`} width={168} height={168} />
+    </figure>
+  );
+}
+
 function SchoolMedia({ imageUrl, locationName, title }) {
   const [failed, setFailed] = useState(false);
   const label = locationName || title || "School";
@@ -209,6 +247,8 @@ function RegisterPanel({
   registerWithSchool,
   registrationDetails,
   schoolName,
+  slug,
+  path,
 }) {
   const [contactOpen, setContactOpen] = useState(false);
   const [children, setChildren] = useState([]);
@@ -360,6 +400,7 @@ function RegisterPanel({
             onClose={() => setContactOpen(false)}
           />
         ) : null}
+        <ProgramQrCode slug={slug} path={path} />
       </aside>
     );
   }
@@ -381,6 +422,7 @@ function RegisterPanel({
             Register
           </Link>
         </p>
+        <ProgramQrCode slug={slug} path={path} />
       </aside>
     );
   }
@@ -515,6 +557,7 @@ function RegisterPanel({
           )}
         </>
       ) : null}
+      <ProgramQrCode slug={slug} path={path} />
     </aside>
   );
 }
@@ -786,6 +829,8 @@ export default function EnrichmentPage() {
                 registerWithSchool={Boolean(page.registerWithSchool)}
                 registrationDetails={page.registrationDetails}
                 schoolName={page.locationName}
+                slug={page.slug || slug}
+                path={pathname}
               />
             </div>
             <ProgramDetails view={view} />
