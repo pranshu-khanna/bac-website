@@ -444,11 +444,23 @@
   color: #ef4444;
 }
 
-.enr-adm-mid {
+.enr-adm-dash-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+  grid-template-areas:
+    "enrollments attention"
+    "payments attention";
   gap: 0.9rem;
   margin-bottom: 1rem;
+  align-items: stretch;
+}
+
+.enr-adm-dash-enrollments {
+  grid-area: enrollments;
+}
+
+.enr-adm-dash-payments {
+  grid-area: payments;
 }
 
 .enr-adm-card {
@@ -473,6 +485,61 @@
   font-weight: 750;
 }
 
+.enr-adm-card-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.enr-adm-year-select {
+  border: 1px solid var(--enr-adm-line);
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  background: var(--enr-adm-card);
+  color: var(--enr-adm-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.enr-adm-chart-frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: start;
+}
+
+.enr-adm-chart-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 188px;
+  min-width: 1.6rem;
+  text-align: right;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--enr-adm-muted);
+  line-height: 1;
+}
+
+.enr-adm-chart-yaxis--currency {
+  min-width: 3.1rem;
+}
+
+.enr-adm-chart-scaled {
+  min-width: 0;
+}
+
+.enr-adm-chart-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+  text-align: center;
+}
+
 .enr-adm-chart-plot {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -481,6 +548,90 @@
   height: 220px;
   padding: 0.25rem 0.15rem 0;
   border-bottom: 1px solid var(--enr-adm-line);
+}
+
+.enr-adm-chart-plot--scaled {
+  position: relative;
+  height: 188px;
+  padding: 0 0.15rem;
+  overflow: visible;
+}
+
+.enr-adm-chart-plot--scaled .enr-adm-chart-col {
+  justify-content: flex-end;
+  gap: 0;
+}
+
+.enr-adm-chart-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--enr-adm-line);
+  pointer-events: none;
+}
+
+.enr-adm-chart-tip {
+  position: absolute;
+  top: 0.35rem;
+  transform: translateX(-50%);
+  z-index: 2;
+  min-width: 3.4rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: var(--enr-adm-navy);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 8px 18px rgba(15, 36, 63, 0.18);
+  pointer-events: none;
+}
+
+.enr-adm-chart-tip strong {
+  display: block;
+  font-size: 0.92rem;
+  line-height: 1.1;
+}
+
+.enr-adm-chart-tip span {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.68rem;
+  opacity: 0.82;
+}
+
+.enr-adm-chart-tip--breakdown {
+  min-width: 9.5rem;
+  text-align: left;
+}
+
+.enr-adm-chart-tip--breakdown ul {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0.35rem 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.enr-adm-chart-tip--breakdown li {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.22rem;
+  font-size: 0.68rem;
+}
+
+.enr-adm-chart-tip--breakdown i {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+}
+
+.enr-adm-chart-tip--breakdown em {
+  font-style: normal;
+  opacity: 0.9;
+}
+
+.enr-adm-chart-tip--breakdown b {
+  font-weight: 700;
 }
 
 .enr-adm-chart-col {
@@ -499,6 +650,15 @@
   flex-direction: column-reverse;
   border-radius: 6px 6px 2px 2px;
   overflow: hidden;
+}
+
+.enr-adm-chart-plot--scaled .enr-adm-chart-stack {
+  min-height: 0;
+}
+
+.enr-adm-chart-plot--scaled .enr-adm-chart-col {
+  position: relative;
+  z-index: 1;
 }
 
 .enr-adm-chart-seg {
@@ -533,93 +693,6 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 999px;
-}
-
-.enr-adm-cal-month {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.enr-adm-cal-month strong {
-  font-size: 0.95rem;
-}
-
-.enr-adm-cal-month select {
-  border: 1px solid var(--enr-adm-line);
-  border-radius: 8px;
-  padding: 0.3rem 0.5rem;
-  background: var(--enr-adm-card);
-  font: inherit;
-  font-size: 0.8rem;
-}
-
-.enr-adm-cal-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.2rem;
-  margin-bottom: 0.25rem;
-  text-align: center;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--enr-adm-muted);
-}
-
-.enr-adm-cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.25rem;
-}
-
-.enr-adm-cal-empty {
-  min-height: 2.4rem;
-}
-
-.enr-adm-cal-day {
-  min-height: 2.55rem;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--enr-adm-ink);
-  cursor: pointer;
-}
-
-.enr-adm-cal-day:hover {
-  background: var(--enr-adm-soft);
-}
-
-.enr-adm-cal-day.is-today {
-  background: rgba(43, 182, 115, 0.12);
-  color: #15803d;
-  box-shadow: inset 0 0 0 1px rgba(43, 182, 115, 0.35);
-}
-
-.enr-adm-cal-dots {
-  display: flex;
-  gap: 0.15rem;
-  min-height: 0.35rem;
-}
-
-.enr-adm-cal-dots i {
-  width: 0.35rem;
-  height: 0.35rem;
-  border-radius: 999px;
-}
-
-.enr-adm-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
-  gap: 0.9rem;
-  margin-bottom: 1rem;
 }
 
 .enr-adm-featured {
@@ -694,6 +767,13 @@
   color: var(--enr-adm-ink);
 }
 
+.enr-adm-attention {
+  grid-area: attention;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
 .enr-adm-attention ul {
   list-style: none;
   margin: 0;
@@ -701,6 +781,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  flex: 1;
 }
 
 .enr-adm-attn {
@@ -824,9 +905,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .enr-adm-mid,
-  .enr-adm-bottom {
+  .enr-adm-dash-grid {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "enrollments"
+      "payments"
+      "attention";
   }
 
   .enr-adm-featured {

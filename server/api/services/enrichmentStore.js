@@ -2905,9 +2905,9 @@ async function getAdminOfferingById(id) {
 
 /**
  * Coach edit of a program they are assigned to. Coaches may change a program's content (text, schedule,
- * price, location, skill levels, cover image...) but never its structure, so the values below are forced
- * to what is already stored, whatever the client sends:
- *   type, publish status (cannot publish/unpublish/archive), page slug (public URL), coach assignments,
+ * price, location, skill levels, cover image, page slug...) but never its structure, so the values below
+ * are forced to what is already stored, whatever the client sends:
+ *   type, publish status (cannot publish/unpublish/archive), coach assignments,
  *   and the home-page promotion flag.
  * The caller must already have checked that the program is assigned to the coach.
  */
@@ -2922,8 +2922,6 @@ async function saveCoachOffering(id, payload = {}) {
   safe.type = current.type;
   delete safe.kind;
   safe.status = current.status;
-  safe.pageSlug = current.pageSlug;
-  safe.slug = current.pageSlug;
   delete safe.instructorIds; // coach assignments are admin-only
   delete safe.instructorId;
   delete safe.promoteOnHome;

@@ -383,7 +383,7 @@ exports.updateEnrichment = async (req, res) => {
     }
     const scope = coachScope(req);
     if (scope) {
-      // Coach: only their assigned programs, and only content fields (see saveCoachOffering).
+      // Coach: only their assigned programs, and only allowed fields (see saveCoachOffering).
       if (!(await isAssignedProgram(id, scope.coachIds))) {
         return res.status(403).json({ error: "You are not assigned to this program." });
       }

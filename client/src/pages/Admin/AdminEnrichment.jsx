@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle";
 import NotificationFeed from "../../components/NotificationFeed/NotificationFeed";
 import { isEnrichmentAdmin } from "./adminAccess";
-import { fetchEnrichmentAccess, fetchEnrichmentDashboard, fetchNavCounts } from "./enrichmentAdminApi";
+import {
+  dashboardYearOptions,
+  fetchEnrichmentAccess,
+  fetchEnrichmentDashboard,
+  fetchEnrollmentsByMonth,
+  fetchNavCounts,
+  fetchPaymentsByMonth,
+} from "./enrichmentAdminApi";
 import AdminEnrichmentAll from "./AdminEnrichmentAll";
 import AdminEnrichmentArchived from "./AdminEnrichmentArchived";
 import AdminEnrichmentArchiveModal from "./AdminEnrichmentArchiveModal";
@@ -26,16 +33,6 @@ const CREATE_TYPES = [
   { id: "special", label: "Special" },
   { id: "team", label: "Team" },
 ];
-
-const MARK_COLORS = {
-  afterschool: "#2bb673",
-  club: "#3b82f6",
-  online: "#7dd3fc",
-  camp: "#f59e0b",
-  rising_star: "#a855f7",
-  special: "#ef4444",
-  team: "#0ea5e9",
-};
 
 function StatIcon({ name }) {
   if (name === "grid") {
@@ -98,43 +95,160 @@ function AttentionIcon({ severity }) {
   );
 }
 
-function MonthlyStackedChart({ data, ariaLabel = "Monthly stacked bar chart" }) {
+function chartScale(maxValue) {
+  const raw = Math.max(0, Number(maxValue) || 0);
+  const rough = Math.max(raw, 1) / 5;
+  const magnitude = 10 ** Math.max(0, Math.floor(Math.log10(rough)));
+  const residual = rough / magnitude;
+  const nice = residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 5 ? 5 : 10;
+  const step = Math.max(1, nice * magnitude);
+  const top = Math.max(step * 4, Math.ceil(Math.max(raw, 1) / step) * step);
+  const ticks = [];
+  for (let value = top; value >= 0; value -= step) ticks.push(value);
+  return { top, ticks };
+}
+
+function formatChartValue(value, currency) {
+  const n = Number(value) || 0;
+  if (!currency) return String(n);
+  return n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
+  });
+}
+
+function MonthlyStackedChart({
+  data,
+  ariaLabel = "Monthly stacked bar chart",
+  showScale = false,
+  currency = false,
+  hoverBreakdown = false,
+}) {
+  const [hover, setHover] = useState(null);
   if (!data) return null;
   const { categories, months, series } = data;
   const totals = months.map((_, i) =>
     categories.reduce((sum, c) => sum + (series[c.id]?.[i] || 0), 0),
   );
-  const max = Math.max(...totals, 1);
+  const scale = showScale ? chartScale(Math.max(...totals, 0)) : null;
+  const max = scale ? scale.top : Math.max(...totals, 1);
+
+  const bars = months.map((month, i) => {
+    const total = totals[i];
+    const height = showScale
+      ? total > 0
+        ? `${(total / max) * 100}%`
+        : "0%"
+      : `${(total / max) * 100}%`;
+    return (
+      <div
+        key={month}
+        className="enr-adm-chart-col"
+        onMouseEnter={
+          showScale
+            ? () =>
+                setHover({
+                  month,
+                  total,
+                  index: i,
+                  parts: categories.map((c) => ({
+                    id: c.id,
+                    label: c.label,
+                    color: c.color,
+                    value: series[c.id]?.[i] || 0,
+                  })),
+                })
+            : undefined
+        }
+        onMouseLeave={showScale ? () => setHover(null) : undefined}
+      >
+        <div className={`enr-adm-chart-stack${total ? "" : " is-empty"}`} style={{ height }}>
+          {categories.map((c) => {
+            const v = series[c.id]?.[i] || 0;
+            if (!v) return null;
+            return (
+              <div
+                key={c.id}
+                className="enr-adm-chart-seg"
+                style={{
+                  flexGrow: v,
+                  background: c.color,
+                }}
+                title={showScale ? undefined : `${month} · ${c.label}: ${v}`}
+              />
+            );
+          })}
+        </div>
+        {showScale ? null : <span className="enr-adm-chart-label">{month}</span>}
+      </div>
+    );
+  });
+
+  const plot = showScale ? (
+    <div className="enr-adm-chart-scaled">
+      <div className="enr-adm-chart-plot enr-adm-chart-plot--scaled" role="group" aria-label={ariaLabel}>
+        {scale.ticks.map((tick) => (
+          <span
+            key={`grid-${tick}`}
+            className="enr-adm-chart-gridline"
+            style={{ bottom: `${(tick / max) * 100}%` }}
+          />
+        ))}
+        {bars}
+        {hover ? (
+          <div
+            className={`enr-adm-chart-tip${hoverBreakdown ? " enr-adm-chart-tip--breakdown" : ""}`}
+            style={{ left: `${((hover.index + 0.5) / months.length) * 100}%` }}
+            role="status"
+          >
+            <strong>{formatChartValue(hover.total, currency)}</strong>
+            <span>{hover.month}</span>
+            {hoverBreakdown ? (
+              <ul>
+                {hover.parts.map((part) => (
+                  <li key={part.id}>
+                    <i style={{ background: part.color }} />
+                    <em>{part.label}</em>
+                    <b>{formatChartValue(part.value, currency)}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      <div className="enr-adm-chart-months" aria-hidden="true">
+        {months.map((month) => (
+          <span key={month} className="enr-adm-chart-label">
+            {month}
+          </span>
+        ))}
+      </div>
+    </div>
+  ) : (
+    <div className="enr-adm-chart-plot" role="img" aria-label={ariaLabel}>
+      {bars}
+    </div>
+  );
 
   return (
     <div className="enr-adm-chart">
-      <div className="enr-adm-chart-plot" role="img" aria-label={ariaLabel}>
-        {months.map((month, i) => {
-          const total = totals[i];
-          return (
-            <div key={month} className="enr-adm-chart-col">
-              <div className="enr-adm-chart-stack" style={{ height: `${(total / max) * 100}%` }}>
-                {categories.map((c) => {
-                  const v = series[c.id]?.[i] || 0;
-                  if (!v) return null;
-                  return (
-                    <div
-                      key={c.id}
-                      className="enr-adm-chart-seg"
-                      style={{
-                        flexGrow: v,
-                        background: c.color,
-                      }}
-                      title={`${month} · ${c.label}: ${v}`}
-                    />
-                  );
-                })}
-              </div>
-              <span className="enr-adm-chart-label">{month}</span>
-            </div>
-          );
-        })}
-      </div>
+      {showScale ? (
+        <div className="enr-adm-chart-frame">
+          <div
+            className={`enr-adm-chart-yaxis${currency ? " enr-adm-chart-yaxis--currency" : ""}`}
+            aria-hidden="true"
+          >
+            {scale.ticks.map((tick) => (
+              <span key={tick}>{formatChartValue(tick, currency)}</span>
+            ))}
+          </div>
+          {plot}
+        </div>
+      ) : (
+        plot
+      )}
       <ul className="enr-adm-chart-legend">
         {categories.map((c) => (
           <li key={c.id}>
@@ -143,51 +257,6 @@ function MonthlyStackedChart({ data, ariaLabel = "Monthly stacked bar chart" }) 
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-function StartDatesCalendar({ data }) {
-  if (!data) return null;
-  const [year, month] = data.yearMonth.split("-").map(Number);
-  const first = new Date(year, month - 1, 1);
-  const startPad = first.getDay(); // 0=Sun
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const cells = [];
-  for (let i = 0; i < startPad; i += 1) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
-
-  const today = 20; // mock highlight matching design (Oct 20, 2026)
-
-  return (
-    <div className="enr-adm-cal">
-      <div className="enr-adm-cal-weekdays">
-        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-          <span key={`${d}-${i}`}>{d}</span>
-        ))}
-      </div>
-      <div className="enr-adm-cal-grid">
-        {cells.map((day, i) => {
-          if (day == null) return <span key={`e-${i}`} className="enr-adm-cal-empty" />;
-          const marks = data.marks[day] || [];
-          return (
-            <button
-              type="button"
-              key={day}
-              className={`enr-adm-cal-day${day === today ? " is-today" : ""}`}
-            >
-              <span>{day}</span>
-              {marks.length ? (
-                <span className="enr-adm-cal-dots">
-                  {marks.map((m) => (
-                    <i key={m} style={{ background: MARK_COLORS[m] || "#94a3b8" }} />
-                  ))}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -239,11 +308,16 @@ export default function AdminEnrichment() {
   const [data, setData] = useState(null);
   const [navCounts, setNavCounts] = useState(null);
   const [error, setError] = useState(null);
+  const currentYear = new Date().getFullYear();
+  const chartYears = dashboardYearOptions(currentYear);
+  const [enrollmentsYear, setEnrollmentsYear] = useState(currentYear);
+  const [paymentsYear, setPaymentsYear] = useState(currentYear);
   const [nav, setNav] = useState(coachMode ? "all" : "dashboard");
   const [editId, setEditId] = useState(null);
   const [archiveId, setArchiveId] = useState(null);
   const [listRevision, setListRevision] = useState(0);
   const [createType, setCreateType] = useState("afterschool");
+  const dashboardReady = Boolean(data);
 
   const signOut = async () => {
     if (signingOut) return;
@@ -294,7 +368,9 @@ export default function AdminEnrichment() {
   useEffect(() => {
     if (nav !== "dashboard") return undefined;
     let cancelled = false;
-    fetchEnrichmentDashboard()
+    setEnrollmentsYear(currentYear);
+    setPaymentsYear(currentYear);
+    fetchEnrichmentDashboard(currentYear)
       .then((payload) => {
         if (!cancelled) {
           setData(payload);
@@ -308,18 +384,37 @@ export default function AdminEnrichment() {
     return () => {
       cancelled = true;
     };
-  }, [nav]);
+  }, [nav, currentYear]);
 
-  const subtitle = useMemo(() => {
-    const d = new Date(2026, 9, 20);
-    const day = d.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-    return `${day} · Fall term overview`;
-  }, []);
+  useEffect(() => {
+    if (nav !== "dashboard" || !dashboardReady) return undefined;
+    let cancelled = false;
+    fetchEnrollmentsByMonth(enrollmentsYear)
+      .then((enrollments) => {
+        if (!cancelled) setData((prev) => (prev ? { ...prev, enrollments } : prev));
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load enrollments for that year.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [nav, enrollmentsYear, dashboardReady]);
+
+  useEffect(() => {
+    if (nav !== "dashboard" || !dashboardReady) return undefined;
+    let cancelled = false;
+    fetchPaymentsByMonth(paymentsYear)
+      .then((payments) => {
+        if (!cancelled) setData((prev) => (prev ? { ...prev, payments } : prev));
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load payments for that year.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [nav, paymentsYear, dashboardReady]);
 
   const counts = navCounts || data?.navCounts;
 
@@ -504,7 +599,6 @@ export default function AdminEnrichment() {
               <div className="enr-adm-page-head">
                 <div>
                   <h1>Dashboard</h1>
-                  <p>{subtitle}</p>
                 </div>
               </div>
 
@@ -534,64 +628,39 @@ export default function AdminEnrichment() {
                 ))}
               </section>
 
-              <section className="enr-adm-mid">
-                <article className="enr-adm-card enr-adm-card--chart">
+              <section className="enr-adm-dash-grid">
+                <article className="enr-adm-card enr-adm-card--chart enr-adm-dash-enrollments">
                   <header className="enr-adm-card-head">
                     <h2>Enrollments by Month</h2>
-                    <button
-                      type="button"
-                      className="enr-adm-btn-ghost"
-                      onClick={() =>
-                        enrichmentLogger.track("dashboard_download_enrollments")
-                      }
-                    >
-                      Download Report
-                    </button>
+                    <div className="enr-adm-card-head-actions">
+                      <select
+                        className="enr-adm-year-select"
+                        aria-label="Enrollments year"
+                        value={enrollmentsYear}
+                        onChange={(e) => setEnrollmentsYear(Number(e.target.value))}
+                      >
+                        {chartYears.map((year) => (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="enr-adm-btn-ghost"
+                        onClick={() =>
+                          enrichmentLogger.track("dashboard_download_enrollments")
+                        }
+                      >
+                        Download Report
+                      </button>
+                    </div>
                   </header>
                   <MonthlyStackedChart
                     data={data.enrollments}
                     ariaLabel="Enrollments by month stacked bar chart"
-                  />
-                </article>
-
-                <article className="enr-adm-card enr-adm-card--cal">
-                  <header className="enr-adm-card-head">
-                    <h2>Start Dates</h2>
-                    <button
-                      type="button"
-                      className="enr-adm-btn-ghost"
-                      onClick={() => openCreate("afterschool")}
-                    >
-                      + Create New
-                    </button>
-                  </header>
-                  <div className="enr-adm-cal-month">
-                    <strong>{data.startDates.label}</strong>
-                    <select aria-label="Calendar month" defaultValue={data.startDates.yearMonth}>
-                      <option value="2026-10">October 2026</option>
-                    </select>
-                  </div>
-                  <StartDatesCalendar data={data.startDates} />
-                </article>
-              </section>
-
-              <section className="enr-adm-bottom">
-                <article className="enr-adm-card enr-adm-card--chart">
-                  <header className="enr-adm-card-head">
-                    <h2>Payments by Month</h2>
-                    <button
-                      type="button"
-                      className="enr-adm-btn-ghost"
-                      onClick={() =>
-                        enrichmentLogger.track("dashboard_download_payments")
-                      }
-                    >
-                      Download Report
-                    </button>
-                  </header>
-                  <MonthlyStackedChart
-                    data={data.payments}
-                    ariaLabel="Payments by month stacked bar chart"
+                    showScale
+                    hoverBreakdown
                   />
                 </article>
 
@@ -623,6 +692,42 @@ export default function AdminEnrichment() {
                       </li>
                     ))}
                   </ul>
+                </article>
+
+                <article className="enr-adm-card enr-adm-card--chart enr-adm-dash-payments">
+                  <header className="enr-adm-card-head">
+                    <h2>Payments by Month</h2>
+                    <div className="enr-adm-card-head-actions">
+                      <select
+                        className="enr-adm-year-select"
+                        aria-label="Payments year"
+                        value={paymentsYear}
+                        onChange={(e) => setPaymentsYear(Number(e.target.value))}
+                      >
+                        {chartYears.map((year) => (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="enr-adm-btn-ghost"
+                        onClick={() =>
+                          enrichmentLogger.track("dashboard_download_payments")
+                        }
+                      >
+                        Download Report
+                      </button>
+                    </div>
+                  </header>
+                  <MonthlyStackedChart
+                    data={data.payments}
+                    ariaLabel="Payments by month stacked bar chart"
+                    showScale
+                    currency
+                    hoverBreakdown
+                  />
                 </article>
               </section>
             </>

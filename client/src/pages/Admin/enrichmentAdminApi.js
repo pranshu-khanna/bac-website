@@ -48,16 +48,20 @@ export async function fetchNavCounts() {
   }
 }
 
-let dashboardCache = null;
-let dashboardCacheYear = null;
+const dashboardCache = new Map();
 
 async function loadAdminDashboard(year = new Date().getFullYear()) {
   const y = Number(year) || new Date().getFullYear();
-  if (dashboardCache && dashboardCacheYear === y) return dashboardCache;
+  if (dashboardCache.has(y)) return dashboardCache.get(y);
   const { data } = await api.get("/enrichment/admin/dashboard", { params: { year: y } });
-  dashboardCache = data;
-  dashboardCacheYear = y;
+  dashboardCache.set(y, data);
   return data;
+}
+
+export function dashboardYearOptions(currentYear = new Date().getFullYear()) {
+  const years = [];
+  for (let year = currentYear; year >= currentYear - 4; year -= 1) years.push(year);
+  return years;
 }
 
 /** Top summary tiles. */
@@ -67,8 +71,8 @@ export async function fetchDashboardStats() {
 }
 
 /** Stacked bar chart: enrollments by month × category. */
-export async function fetchEnrollmentsByMonth() {
-  const data = await loadAdminDashboard();
+export async function fetchEnrollmentsByMonth(year = new Date().getFullYear()) {
+  const data = await loadAdminDashboard(year);
   return data.enrollments;
 }
 
@@ -93,8 +97,8 @@ export async function fetchStartDates(yearMonth = "2026-10") {
 }
 
 /** Stacked bar chart: payments ($) by month × category. */
-export async function fetchPaymentsByMonth() {
-  const data = await loadAdminDashboard();
+export async function fetchPaymentsByMonth(year = new Date().getFullYear()) {
+  const data = await loadAdminDashboard(year);
   return data.payments;
 }
 
@@ -126,13 +130,11 @@ export async function fetchNeedsAttention() {
 }
 
 /** Load everything the dashboard needs in parallel. */
-export async function fetchEnrichmentDashboard() {
-  dashboardCache = null;
-  dashboardCacheYear = null;
-  const [navCounts, dash, startDates, attention] = await Promise.all([
+export async function fetchEnrichmentDashboard(year = new Date().getFullYear()) {
+  dashboardCache.clear();
+  const [navCounts, dash, attention] = await Promise.all([
     fetchNavCounts(),
-    loadAdminDashboard(),
-    fetchStartDates("2026-10"),
+    loadAdminDashboard(year),
     fetchNeedsAttention(),
   ]);
   return {
@@ -140,7 +142,6 @@ export async function fetchEnrichmentDashboard() {
     stats: dash.stats,
     enrollments: dash.enrollments,
     payments: dash.payments,
-    startDates,
     attention,
   };
 }

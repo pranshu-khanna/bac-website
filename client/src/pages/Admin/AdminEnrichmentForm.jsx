@@ -155,8 +155,8 @@ export default function AdminEnrichmentForm({
   onAddLocation,
   coachMode = false,
 }) {
-  // Coach mode: a coach editing a program they are assigned to. Content is editable; the program's type,
-  // publish status, page slug, coaches and home-page promotion are admin-only (the API enforces this).
+  // Coach mode: a coach editing a program they are assigned to. Content and the page slug are editable;
+  // the program's type, publish status, coaches and home-page promotion are admin-only (the API enforces this).
   // Coaches may also archive the program and manage locations.
   const [options, setOptions] = useState(null);
   const [form, setForm] = useState(() => ({ ...EMPTY, type: initialType }));
@@ -748,8 +748,6 @@ export default function AdminEnrichmentForm({
                     type="text"
                     placeholder="e.g. Landels26Fall"
                     value={form.pageSlug}
-                    readOnly={coachMode}
-                    disabled={coachMode}
                     aria-invalid={slugError ? "true" : undefined}
                     onChange={(e) =>
                       setField("pageSlug", e.target.value.replace(/\s+/g, ""))
@@ -909,8 +907,6 @@ export default function AdminEnrichmentForm({
                   type="text"
                   placeholder="e.g. Landels26Fall"
                   value={form.pageSlug}
-                  readOnly={coachMode}
-                  disabled={coachMode}
                   aria-invalid={slugError ? "true" : undefined}
                   onChange={(e) =>
                     setField("pageSlug", e.target.value.replace(/\s+/g, ""))
